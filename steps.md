@@ -134,7 +134,7 @@
     - `/services` & `/services/[slug]`: Service cards/details from DB, linked published projects per service, and Equipment/Fleet Table (controlled by `show_fleet_section`, borrowing Design 4's structured table cleanly in all themes).
   - **Verify:** All routes render in AR & EN; invalid service slugs return proper localized `404`.
 
-- [ ] **Step 3.4 — Projects Portfolio & Track Record (`/[locale]/projects`, `/[locale]/projects/[slug]`)**
+- [x] **Step 3.4 — Projects Portfolio & Track Record (`/[locale]/projects`, `/[locale]/projects/[slug]`)** (done: 2026-12-28)
   - **Goal:** Provide a tender-officer-ready filterable portfolio and engineering register.
   - **Actions:**
     - Implement multi-facet filtering by Service, Governorate, Client Entity, Year, Execution Status (`preparation`/`ongoing`/`paused`/`completed`), and Arabic-normalized keyword search (URL query-param synced so links are shareable).

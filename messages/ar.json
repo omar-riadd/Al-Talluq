@@ -184,5 +184,25 @@
     "fleetQuantity": "العدد",
     "ownershipOwned": "مملوكة",
     "ownershipRented": "مستأجرة"
+  },
+  "projects": {
+    "eyebrow": "سجل المشاريع والإنجازات",
+    "title": "محفظة المشاريع والسجل الهندسي",
+    "subtitle": "تصفح العقود والمشاريع الموثقة حسب الخدمة أو المحافظة أو الجهة المستفيدة أو سنة التنفيذ.",
+    "backToProjects": "العودة إلى سجل المشاريع",
+    "tableProject": "المشروع",
+    "tableClient": "الجهة المستفيدة",
+    "tableLocation": "المحافظة / الولاية",
+    "tableYear": "السنة",
+    "tableStatus": "الحالة",
+    "tableReference": "الرمز المرجعي",
+    "tableValue": "قيمة العقد",
+    "metadataTitle": "بيانات المشروع الموثقة",
+    "serviceLabel": "مجال الخدمة",
+    "startDateLabel": "تاريخ البدء",
+    "completionDateLabel": "تاريخ الإنجاز",
+    "galleryTitle": "معرض صور المشروع",
+    "galleryEmpty": "سيتم إضافة الصور الميدانية الموثقة لهذا المشروع عبر لوحة الإدارة.",
+    "inquireSimilar": "اطلب عرض سعر لمشروع مماثل"
   }
 }

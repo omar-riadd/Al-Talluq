@@ -184,5 +184,25 @@
     "fleetQuantity": "Qty",
     "ownershipOwned": "Owned",
     "ownershipRented": "Rented"
+  },
+  "projects": {
+    "eyebrow": "Portfolio & Track Record",
+    "title": "Projects Portfolio & Engineering Register",
+    "subtitle": "Filter verified government and institutional contracts by service division, governorate, client entity, year, or execution status.",
+    "backToProjects": "Back to All Projects",
+    "tableProject": "Project",
+    "tableClient": "Client Entity",
+    "tableLocation": "Governorate / Wilayat",
+    "tableYear": "Year",
+    "tableStatus": "Status",
+    "tableReference": "Ref. Code",
+    "tableValue": "Contract Value",
+    "metadataTitle": "Verified Project Metadata",
+    "serviceLabel": "Service Division",
+    "startDateLabel": "Start Date",
+    "completionDateLabel": "Completion Date",
+    "galleryTitle": "Project Photo Gallery",
+    "galleryEmpty": "Verified site photography for this project will be published via the admin panel.",
+    "inquireSimilar": "Request a Quote for a Similar Project"
   }
 }
