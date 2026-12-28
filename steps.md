@@ -36,7 +36,7 @@
     - Add scripts to `package.json`: `dev`, `build`, `start`, `lint`, `format:check`, `typecheck`, `test`, `test:e2e`.
   - **Verify:** `pnpm typecheck && pnpm lint && pnpm build` pass with exit code 0; `git status --ignored -s` confirms `client.pdf`, `site-data/`, and `content.md` stay ignored.
 
-- [x] **Step 1.3 — Testing Harness (Vitest + Playwright) & GitHub Actions CI** (done: 2026-12-28)
+- [x] **Step 1.3 — Testing Harness (Vitest + Playwright) & GitHub Actions CI** (done: 2026-12-28, commit: `0ba2ede`)
   - **Goal:** Have automated unit, E2E, and CI checks working before writing features.
   - **Actions:**
     - Configure **Vitest** (with `@vitejs/plugin-react` or Node env for server/logic tests) + one smoke unit test.
@@ -44,7 +44,7 @@
     - Add `.github/workflows/ci.yml` running `pnpm typecheck`, `pnpm lint`, `pnpm test`, Playwright E2E (with a PostgreSQL service container), and `pnpm build` on push and PR.
   - **Verify:** `pnpm test` and `pnpm test:e2e` pass locally; YAML syntax in `.github/workflows/ci.yml` is valid.
 
-- [ ] **Step 1.4 — PostgreSQL + Drizzle ORM Schema & Initial Migration**
+- [x] **Step 1.4 — PostgreSQL + Drizzle ORM Schema & Initial Migration** (done: 2026-12-28)
   - **Goal:** Implement the exact relational schema in `plan.md` §4 with Drizzle ORM + Drizzle Kit.
   - **Actions:**
     - Configure `src/db/index.ts` (pooled connection for runtime, direct `DATABASE_URL_DIRECT` for `drizzle-kit migrate`) and `drizzle.config.ts`.
