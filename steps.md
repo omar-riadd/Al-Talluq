@@ -111,7 +111,7 @@
 
 ## Milestone 3 — Public Pages & Dynamic Content *(Preview-Ready)*
 
-- [ ] **Step 3.1 — Public Read-Only Data Access Layer & Strict DTO Projections**
+- [x] **Step 3.1 — Public Read-Only Data Access Layer & Strict DTO Projections** (done: 2026-12-28)
   - **Goal:** Guarantee public pages can NEVER leak `draft`/`private` rows, hidden contract values, or internal fields.
   - **Actions:**
     - Create `src/lib/queries/public.ts` with explicit Drizzle column selections (no `SELECT *`).
