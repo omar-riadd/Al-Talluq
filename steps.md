@@ -27,7 +27,7 @@
     - Create a local dev database (e.g., `altalluq_dev`) and test database (`altalluq_test`) in PostgreSQL.
   - **Verify:** `node -v` (v24.x), `pnpm -v`, and `psql "$DATABASE_URL" -c "SELECT 1;"` succeed.
 
-- [x] **Step 1.2 — Next.js 16 + Tailwind v4 + Strict TypeScript Scaffold** (done: 2026-12-28)
+- [x] **Step 1.2 — Next.js 16 + Tailwind v4 + Strict TypeScript Scaffold** (done: 2026-12-28, commit: `ae260c7`)
   - **Goal:** Create the single TypeScript application locked in `tech-stack.md`.
   - **Actions:**
     - Initialize Next.js 16 (`>=16.5.2`, App Router), React 19, TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`), Tailwind CSS v4, ESLint, and Prettier using `pnpm`.
@@ -36,7 +36,7 @@
     - Add scripts to `package.json`: `dev`, `build`, `start`, `lint`, `format:check`, `typecheck`, `test`, `test:e2e`.
   - **Verify:** `pnpm typecheck && pnpm lint && pnpm build` pass with exit code 0; `git status --ignored -s` confirms `client.pdf`, `site-data/`, and `content.md` stay ignored.
 
-- [ ] **Step 1.3 — Testing Harness (Vitest + Playwright) & GitHub Actions CI**
+- [x] **Step 1.3 — Testing Harness (Vitest + Playwright) & GitHub Actions CI** (done: 2026-12-28)
   - **Goal:** Have automated unit, E2E, and CI checks working before writing features.
   - **Actions:**
     - Configure **Vitest** (with `@vitejs/plugin-react` or Node env for server/logic tests) + one smoke unit test.
