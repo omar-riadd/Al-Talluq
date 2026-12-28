@@ -1,8 +1,8 @@
 import { desc, sql } from "drizzle-orm";
 import { check, index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { user } from "./auth";
-import { services } from "./cms";
-import { mediaAssets } from "./media";
+import { user } from "./auth.ts";
+import { services } from "./cms.ts";
+import { mediaAssets } from "./media.ts";
 
 export const inquiries = pgTable(
   "inquiries",

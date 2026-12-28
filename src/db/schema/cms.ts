@@ -14,7 +14,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { mediaAssets } from "./media";
+import { mediaAssets } from "./media.ts";
 
 export const contentBlocks = pgTable(
   "content_blocks",

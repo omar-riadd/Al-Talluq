@@ -56,7 +56,7 @@
     - Create all 11 indexes from `plan.md` §4F and generate the initial Drizzle SQL migration.
   - **Verify:** `pnpm drizzle-kit migrate` runs cleanly on a fresh database; `psql` confirms all tables, CHECK constraints, and indexes exist.
 
-- [x] **Step 1.5 — Better Auth + Mandatory Admin 2FA + Server-Side RBAC** (done: 2026-12-28)
+- [x] **Step 1.5 — Better Auth + Mandatory Admin 2FA + Server-Side RBAC** (done: 2026-12-28, commit: `8ae4a7a`)
   - **Goal:** Lock down authentication and authorization per `tech-stack.md` and `plan.md` §6–§7.
   - **Actions:**
     - Configure Better Auth (`src/lib/auth.ts`) with Drizzle adapter, `emailAndPassword` (`disableSignUp: true`), `twoFactor` plugin, `rateLimit` (`storage: "database"` with stricter `customRules` on `/sign-in/email` and `/two-factor/*`), and `role` (`'admin' | 'editor'`) + `isActive` user fields.
@@ -65,7 +65,7 @@
     - Add CLI bootstrap script (`src/db/seed-admin.ts` / `pnpm seed:admin`) reading initial admin email/password from env vars (never hardcoded) so the first `admin` account can be created safely.
   - **Verify:** Vitest tests prove: public sign-up is rejected; `requireAuth` rejects unauthenticated (`401`), inactive users, wrong role (`403`), and `admin` without 2FA (`403`) on privileged actions.
 
-- [ ] **Step 1.6 — Verified + Placeholder-Aware Idempotent Seed**
+- [x] **Step 1.6 — Verified + Placeholder-Aware Idempotent Seed** (done: 2026-12-28)
   - **Goal:** Populate PostgreSQL with verified facts from `content.md` and clearly marked editable `[PLACEHOLDER]` records so M2–M5 work immediately without client blockers.
   - **Actions:**
     - Write idempotent `src/db/seed.ts` (`pnpm db:seed`):
