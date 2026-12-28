@@ -1,0 +1,112 @@
+import { notFound } from "next/navigation";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { Link } from "@/i18n/navigation";
+import type { AppLocale } from "@/i18n/routing";
+import { BidiLtr } from "@/lib/format";
+import { getPublicProjects, getPublicServiceBySlug } from "@/lib/queries/public";
+
+export default async function ServiceDetailPage({
+  params,
+}: Readonly<{
+  params: Promise<{ locale: string; slug: string }>;
+}>) {
+  const { locale: rawLocale, slug } = await params;
+  const locale: AppLocale = rawLocale === "en" ? "en" : "ar";
+  setRequestLocale(locale);
+
+  const service = await getPublicServiceBySlug(slug);
+  if (!service) {
+    notFound();
+  }
+
+  const [tServices, tStatus, linkedProjects] = await Promise.all([
+    getTranslations("services"),
+    getTranslations("projectStatus"),
+    getPublicProjects({ serviceSlug: service.slug }),
+  ]);
+
+  const title = locale === "ar" ? service.titleAr : service.titleEn;
+  const summary = locale === "ar" ? service.summaryAr : service.summaryEn;
+  const description = locale === "ar" ? service.descriptionAr : service.descriptionEn;
+
+  return (
+    <main>
+      <section className="border-b border-line bg-brand py-16 text-on-brand md:py-20">
+        <div className="theme-container space-y-4">
+          <Link
+            href="/services"
+            className="inline-flex text-xs font-semibold text-accent underline-offset-4 hover:underline"
+          >
+            {tServices("backToServices")}
+          </Link>
+          <h1 className="max-w-3xl font-display text-3xl font-bold leading-tight md:text-5xl">
+            {title}
+          </h1>
+          <p className="max-w-3xl text-base text-on-brand/85">{summary}</p>
+        </div>
+      </section>
+
+      <section className="border-b border-line bg-paper py-16">
+        <div className="theme-container flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
+          <div className="max-w-3xl space-y-4">
+            <p className="whitespace-pre-line text-base leading-relaxed text-ink-muted">
+              {description || summary}
+            </p>
+          </div>
+          <div className="shrink-0">
+            <Link
+              href="/contact"
+              className="inline-flex min-h-12 items-center bg-accent px-6 py-3 text-sm font-bold text-on-accent"
+              style={{ borderRadius: "var(--theme-radius)" }}
+            >
+              {tServices("requestQuoteForService")}
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <section className="bg-surface-alt py-16">
+        <div className="theme-container space-y-6">
+          <h2 className="font-display text-2xl font-bold text-ink md:text-3xl">
+            {tServices("relatedProjectsTitle")}
+          </h2>
+
+          {linkedProjects.length === 0 ? (
+            <p className="border border-line bg-surface p-6 text-sm text-ink-muted">
+              {tServices("relatedProjectsEmpty")}
+            </p>
+          ) : (
+            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+              {linkedProjects.map((project) => (
+                <article
+                  key={project.id}
+                  className="flex flex-col border border-line bg-surface p-5 text-ink transition-colors hover:border-accent"
+                  style={{ borderRadius: "var(--theme-radius)" }}
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="border border-accent/60 bg-accent/15 px-2 py-0.5 font-semibold text-ink">
+                      {tStatus(project.status)}
+                    </span>
+                    {project.year ? (
+                      <span className="tabular-nums text-ink-muted">
+                        <BidiLtr>{project.year}</BidiLtr>
+                      </span>
+                    ) : null}
+                  </div>
+                  <h3 className="mt-3 font-display text-lg font-bold text-ink">
+                    <Link href={`/projects/${project.slug}`} className="hover:underline">
+                      {locale === "ar" ? project.titleAr : project.titleEn}
+                    </Link>
+                  </h3>
+                  <p className="mt-2 text-xs text-ink-muted">
+                    {locale === "ar" ? project.governorateAr : project.governorateEn}
+                  </p>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}

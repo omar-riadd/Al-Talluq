@@ -148,5 +148,41 @@
     "ctaSubtitle": "Reach out to our Salalah team for RFQs, vendor registration, or career opportunities.",
     "ctaPrimary": "Contact Us",
     "ctaSecondary": "View Credentials"
+  },
+  "about": {
+    "eyebrow": "About Us",
+    "title": "An Established Omani Contracting & Trading Institution Since 2000",
+    "subtitle": "Al-Ta'lluq Golden Trad. & Cont. Est. — Salalah, Dhofar Governorate, Sultanate of Oman.",
+    "overviewTitle": "Company Overview",
+    "missionVisionTitle": "Mission & Vision",
+    "valuesTitle": "Core Values",
+    "timelineEyebrow": "Growth Journey",
+    "timelineTitle": "Development Milestones (2000 – 2025)",
+    "orgEyebrow": "Governance & Leadership",
+    "orgTitle": "Organizational Structure",
+    "hseEyebrow": "Safety & Quality",
+    "hseTitle": "HSE & Quality Commitment",
+    "royalTributeTitle": "Tribute to the Leadership of Oman",
+    "royalTributeBody": "Proudly contributing to Oman's ongoing urban development and national infrastructure."
+  },
+  "services": {
+    "eyebrow": "Services & Fleet",
+    "title": "Operational Divisions & Equipment Capabilities",
+    "subtitle": "Integrated delivery across general construction, civil infrastructure, landscaping, general supplies, and facilities management across Oman.",
+    "projectsCount": "{count} verified projects",
+    "backToServices": "Back to All Services",
+    "relatedProjectsTitle": "Verified Projects Under This Division",
+    "relatedProjectsEmpty": "No published projects are currently linked to this division.",
+    "requestQuoteForService": "Request a Quote for This Service",
+    "fleetEyebrow": "Equipment & Fleet",
+    "fleetTitle": "Heavy Equipment & Fleet Register",
+    "fleetSubtitle": "Registered machinery and recovery vehicles supporting municipal and civil infrastructure contracts.",
+    "fleetEquipment": "Equipment / Vehicle",
+    "fleetCategory": "Category",
+    "fleetCapacity": "Capacity / Specification",
+    "fleetOwnership": "Ownership",
+    "fleetQuantity": "Qty",
+    "ownershipOwned": "Owned",
+    "ownershipRented": "Rented"
   }
 }

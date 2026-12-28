@@ -127,7 +127,7 @@
     - Implement theme-adaptive Hero, Dynamic KPI Strip, Company Intro, Core Services Grid, Featured Projects (interactive status filter + accessible `<dialog>` quick-view modal with Escape/focus return + link to detail page), Government Entities/Clients Strip, Latest News (auto-hidden when empty), and Contact CTA band.
   - **Verify:** Home renders live PostgreSQL records in both `/ar` and `/en` across all 4 themes; `pnpm typecheck && pnpm build` pass.
 
-- [ ] **Step 3.3 — About (`/[locale]/about`) & Services / Fleet (`/[locale]/services`, `/[locale]/services/[slug]`)**
+- [x] **Step 3.3 — About (`/[locale]/about`) & Services / Fleet (`/[locale]/services`, `/[locale]/services/[slug]`)** (done: 2026-12-28)
   - **Goal:** Showcase verified company history, org structure, operational divisions, and equipment capabilities.
   - **Actions:**
     - `/about`: Intro & Overview, Mission & Vision, interactive 2000–2025 Timeline, Organizational Structure tree, HSE & Quality Commitment, and optional Royal Tribute section (`show_royal_tribute`).
