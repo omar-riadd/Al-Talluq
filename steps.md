@@ -65,7 +65,7 @@
     - Add CLI bootstrap script (`src/db/seed-admin.ts` / `pnpm seed:admin`) reading initial admin email/password from env vars (never hardcoded) so the first `admin` account can be created safely.
   - **Verify:** Vitest tests prove: public sign-up is rejected; `requireAuth` rejects unauthenticated (`401`), inactive users, wrong role (`403`), and `admin` without 2FA (`403`) on privileged actions.
 
-- [x] **Step 1.6 — Verified + Placeholder-Aware Idempotent Seed** (done: 2026-12-28)
+- [x] **Step 1.6 — Verified + Placeholder-Aware Idempotent Seed** (done: 2026-12-28, commit: `e683c0a`)
   - **Goal:** Populate PostgreSQL with verified facts from `content.md` and clearly marked editable `[PLACEHOLDER]` records so M2–M5 work immediately without client blockers.
   - **Actions:**
     - Write idempotent `src/db/seed.ts` (`pnpm db:seed`):
