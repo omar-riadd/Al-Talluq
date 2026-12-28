@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" role="img" aria-label="Civil Infrastructure Placeholder">
+  <rect width="1200" height="800" fill="#25282c" />
+  <path d="M220 680 L500 200 L700 200 L980 680 Z" fill="none" stroke="#e0a92e" stroke-width="6" />
+  <line x1="600" y1="230" x2="600" y2="660" stroke="#f1f1ee" stroke-width="6" stroke-dasharray="32 24" opacity="0.8" />
+</svg>

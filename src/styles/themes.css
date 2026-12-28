@@ -1,0 +1,162 @@
+/*
+ * Separated Tokenized Theme Layer (`data-theme="design-1"` .. `data-theme="design-4"`).
+ * Strict rules:
+ * - Logical CSS properties only (`margin-inline`, `padding-inline`, `inset-inline`, `text-align: start`).
+ * - Real photographs MUST NEVER be flipped with `scaleX(-1)` in RTL.
+ * - Only opt-in directional UI icons (`[data-mirror-rtl="true"]`) and non-photo decorative
+ *   vectors (`[data-mirror-ltr="true"]`) may mirror.
+ */
+
+:root,
+[data-theme="design-1"] {
+  --theme-ink: #142d49;
+  --theme-ink-muted: #465a70;
+  --theme-paper: #ffffff;
+  --theme-surface: #ffffff;
+  --theme-surface-alt: #eef2f6;
+  --theme-brand: #142d49;
+  --theme-on-brand: #ffffff;
+  --theme-accent: #c6a45b;
+  --theme-on-accent: #142d49;
+  --theme-line: #c9d2dc;
+  --theme-field: #ffffff;
+  --theme-radius: 0px;
+  --theme-border-strong: 2px;
+  --theme-font-body: var(--font-alexandria), "Segoe UI", Tahoma, sans-serif;
+  --theme-font-display: var(--font-alexandria), "Segoe UI", Tahoma, sans-serif;
+  --theme-container-max: 1280px;
+}
+
+[data-theme="design-2"] {
+  --theme-ink: #1b1d20;
+  --theme-ink-muted: #3d4147;
+  --theme-paper: #dfe5ea;
+  --theme-surface: #eef2f5;
+  --theme-surface-alt: #c7ae83;
+  --theme-brand: #25282c;
+  --theme-on-brand: #f1f1ee;
+  --theme-accent: #e0a92e;
+  --theme-on-accent: #1b1d20;
+  --theme-line: #0000003d;
+  --theme-field: #ffffff;
+  --theme-radius: 0px;
+  --theme-border-strong: 2px;
+  --theme-font-body: var(--font-ibm-plex-arabic), "Segoe UI", Tahoma, sans-serif;
+  --theme-font-display: var(--font-noto-kufi-arabic), "Segoe UI", Tahoma, sans-serif;
+  --theme-container-max: 1280px;
+  /* Geological strata accent bands */
+  --strata-a: #25282c;
+  --strata-b: #4c4a47;
+  --strata-c: #a9a294;
+  --strata-d: #c7ae83;
+  --strata-e: #8d5f3a;
+}
+
+[data-theme="design-3"] {
+  --theme-ink: #12362c;
+  --theme-ink-muted: #2d5146;
+  --theme-paper: #dfe6e3;
+  --theme-surface: #edf2f0;
+  --theme-surface-alt: #12362c;
+  --theme-brand: #12362c;
+  --theme-on-brand: #eaf1ee;
+  --theme-accent: #1f5a45;
+  --theme-on-accent: #ffffff;
+  --theme-line: #12362c40;
+  --theme-field: #ffffff;
+  --theme-radius: 3px;
+  --theme-border-strong: 1px;
+  --theme-font-body: var(--font-readex-pro), "Segoe UI", Tahoma, sans-serif;
+  --theme-font-display: var(--font-markazi-text), "Times New Roman", serif;
+  --theme-container-max: 1320px;
+}
+
+[data-theme="design-4"] {
+  --theme-ink: #132539;
+  --theme-ink-muted: #263d56;
+  --theme-paper: #f2b51f;
+  --theme-surface: #ffffff;
+  --theme-surface-alt: #ffffff;
+  --theme-brand: #132539;
+  --theme-on-brand: #ffffff;
+  --theme-accent: #132539;
+  --theme-on-accent: #f2b51f;
+  --theme-line: #13253966;
+  --theme-field: #ffffff;
+  --theme-radius: 0px;
+  --theme-border-strong: 3px;
+  --theme-font-body: var(--font-almarai), "Segoe UI", Tahoma, sans-serif;
+  --theme-font-display: var(--font-lalezar), var(--font-almarai), Tahoma, sans-serif;
+  --theme-container-max: 1360px;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 84px;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  overflow-x: clip;
+  background-color: var(--theme-paper);
+  color: var(--theme-ink);
+  font-family: var(--theme-font-body);
+  text-align: start;
+}
+
+html[lang="ar"] body {
+  line-height: 1.85;
+}
+
+html[lang="en"] body {
+  line-height: 1.65;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--theme-font-display);
+}
+
+:focus-visible {
+  outline: 3px solid var(--theme-accent);
+  outline-offset: 3px;
+}
+
+/*
+ * Directional mirroring:
+ * - Real photographs are NEVER mirrored.
+ * - Opt-in UI icons (arrows, chevrons) mirror in RTL.
+ * - Opt-in non-photo decorative vector art (e.g., Design 4 excavator SVG) mirrors in LTR.
+ */
+html[dir="rtl"] [data-mirror-rtl="true"] {
+  transform: scaleX(-1);
+}
+
+html[dir="ltr"] [data-mirror-ltr="true"] {
+  transform: scaleX(-1);
+}
+
+.theme-container {
+  width: min(var(--theme-container-max), 100% - 2.5rem);
+  margin-inline: auto;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

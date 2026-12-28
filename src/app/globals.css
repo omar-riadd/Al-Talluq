@@ -1,1 +1,19 @@
 @import "tailwindcss";
+@import "../styles/themes.css";
+
+@theme inline {
+  --color-ink: var(--theme-ink);
+  --color-ink-muted: var(--theme-ink-muted);
+  --color-paper: var(--theme-paper);
+  --color-surface: var(--theme-surface);
+  --color-surface-alt: var(--theme-surface-alt);
+  --color-brand: var(--theme-brand);
+  --color-on-brand: var(--theme-on-brand);
+  --color-accent: var(--theme-accent);
+  --color-on-accent: var(--theme-on-accent);
+  --color-line: var(--theme-line);
+  --color-field: var(--theme-field);
+  --font-body: var(--theme-font-body);
+  --font-display: var(--theme-font-display);
+  --radius-theme: var(--theme-radius);
+}

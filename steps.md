@@ -89,7 +89,7 @@
     - Create `src/lib/format.ts`: `formatOMR()` (3 decimals when baisas non-zero, respects `numeral_style`), `formatDate()` (explicit `calendar: 'gregory'` + `timeZone: 'Asia/Muscat'`), `normalizeArabic()` (`أ/إ/آ→ا`, `ة→ه`, `ى→ي`, strip diacritics), and `<BidiLtr>` wrapper (`<bdi dir="ltr">`) for phones, emails, C.R., and tender codes.
   - **Verify:** Vitest tests cover `formatOMR`, Gregorian/`Asia/Muscat` formatting, `normalizeArabic`, and route exclusion rules.
 
-- [ ] **Step 2.2 — Separated Tokenized Theme Layer (`design-1`–`design-4`)**
+- [x] **Step 2.2 — Separated Tokenized Theme Layer (`design-1`–`design-4`)** (done: 2026-12-28)
   - **Goal:** Implement all 4 design skins cleanly via CSS custom properties + thin presentation wrappers without coupling business/data logic.
   - **Actions:**
     - Inspect CSS tokens and fonts from `design-1.html`–`design-4.html` (stripping all base64 blobs and the mock `GE` ERP script).
