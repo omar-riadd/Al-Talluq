@@ -4,9 +4,9 @@ pnpm-lock.yaml
 coverage/
 playwright-report/
 test-results/
-site-data/
-client.pdf
-content.md
+site-data*/
+client*.pdf
+content*.md
 design-*.html
 *.md
 next-env.d.ts

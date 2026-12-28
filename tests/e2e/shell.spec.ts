@@ -27,15 +27,42 @@ test.describe("Bilingual RTL/LTR Shell & Theme Integrity", () => {
     await expect(html).toHaveAttribute("dir", "rtl");
   });
 
-  test("footer renders verified Salalah HQ details, BidiLtr phone/C.R., and /privacy link", async ({
+  test("footer renders verified Salalah HQ details, BidiLtr phone/C.R./VAT, and /privacy link", async ({
     page,
   }) => {
     await page.goto("/ar");
     const footer = page.locator("footer");
     await expect(footer).toBeVisible();
     await expect(footer.locator('bdi[dir="ltr"]', { hasText: "1066362" })).toBeVisible();
-    await expect(footer.locator('bdi[dir="ltr"]', { hasText: "+968 92244228" })).toBeVisible();
+    await expect(footer.locator('bdi[dir="ltr"]', { hasText: "OM1100181500" })).toBeVisible();
+    await expect(footer.locator('bdi[dir="ltr"]', { hasText: "+968 9224 4228" })).toBeVisible();
     await expect(footer.locator('a[href="/ar/privacy"]')).toBeVisible();
+  });
+
+  test("enforces v2 visibility decisions (hidden client count, hidden fleet/fax, GM message visible)", async ({
+    page,
+  }) => {
+    // Home: client count KPI hidden (3 KPIs only)
+    await page.goto("/ar");
+    const kpiStrip = page.getByTestId("home-kpi-strip");
+    await expect(kpiStrip).toBeVisible();
+    await expect(kpiStrip.locator("strong")).toHaveCount(3);
+
+    // About: General Manager's message visible
+    await page.goto("/ar/about");
+    await expect(page.getByTestId("gm-message-section")).toBeVisible();
+
+    // Services: equipment/fleet section hidden
+    await page.goto("/ar/services");
+    await expect(page.getByTestId("fleet-section")).toHaveCount(0);
+
+    // Contact: fax hidden, VAT & printed email visible
+    await page.goto("/ar/contact");
+    await expect(page.locator("body")).not.toContainText("23294645");
+    await expect(page.locator('bdi[dir="ltr"]', { hasText: "OM1100181500" }).first()).toBeVisible();
+    await expect(
+      page.locator('bdi[dir="ltr"]', { hasText: "altalluqgoldentraed@gmail.com" }),
+    ).toBeVisible();
   });
 
   test("mobile drawer opens via keyboard/click, closes with Escape, and returns focus", async ({

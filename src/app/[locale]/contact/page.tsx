@@ -2,7 +2,11 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { InquiryForm } from "@/components/contact/inquiry-form";
 import type { AppLocale } from "@/i18n/routing";
 import { BidiLtr } from "@/lib/format";
-import { getPublicServices, getPublicSiteSettings } from "@/lib/queries/public";
+import {
+  getPublicContentBlockByKey,
+  getPublicServices,
+  getPublicSiteSettings,
+} from "@/lib/queries/public";
 
 export default async function ContactPage({
   params,
@@ -13,15 +17,21 @@ export default async function ContactPage({
   const locale: AppLocale = rawLocale === "en" ? "en" : "ar";
   setRequestLocale(locale);
 
-  const [tContact, tCommon, settings, services] = await Promise.all([
+  const [tContact, tCommon, settings, services, directionsBlock] = await Promise.all([
     getTranslations("contact"),
     getTranslations("common"),
     getPublicSiteSettings(),
     getPublicServices(),
+    getPublicContentBlockByKey("office_directions"),
   ]);
 
   const address = locale === "ar" ? settings.addressAr : settings.addressEn;
   const workingHours = locale === "ar" ? settings.workingHoursAr : settings.workingHoursEn;
+  const directionsBody = directionsBlock
+    ? locale === "ar"
+      ? directionsBlock.bodyAr
+      : directionsBlock.bodyEn
+    : null;
   const telHref = `tel:${settings.phone.replace(/\s+/g, "")}`;
 
   return (
@@ -120,7 +130,27 @@ export default async function ContactPage({
                     <BidiLtr>{settings.crNumber}</BidiLtr>
                   </dd>
                 </div>
+
+                {settings.vatNumber ? (
+                  <div className="pt-3 first:pt-0">
+                    <dt className="text-xs text-ink-muted">{tCommon("vatLabel")}</dt>
+                    <dd className="mt-1 font-semibold text-ink">
+                      <BidiLtr>{settings.vatNumber}</BidiLtr>
+                    </dd>
+                  </div>
+                ) : null}
               </dl>
+
+              {directionsBody ? (
+                <div className="border-t border-line pt-4">
+                  <h3 className="font-display text-sm font-bold text-ink">
+                    {tContact("directionsTitle")}
+                  </h3>
+                  <p className="mt-2 whitespace-pre-line text-xs leading-relaxed text-ink-muted">
+                    {directionsBody}
+                  </p>
+                </div>
+              ) : null}
 
               {settings.googleMapsUrl ? (
                 <a

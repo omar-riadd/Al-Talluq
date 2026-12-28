@@ -1,4 +1,5 @@
 import { fileURLToPath } from "node:url";
+import { and, eq, notInArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "./schema/index.ts";
@@ -62,6 +63,7 @@ export async function runSeed(databaseUrl: string) {
             companyNameAr: SEED_SITE_SETTINGS.companyNameAr,
             companyNameEn: SEED_SITE_SETTINGS.companyNameEn,
             crNumber: SEED_SITE_SETTINGS.crNumber,
+            vatNumber: SEED_SITE_SETTINGS.vatNumber,
             foundedYear: SEED_SITE_SETTINGS.foundedYear,
             addressAr: SEED_SITE_SETTINGS.addressAr,
             addressEn: SEED_SITE_SETTINGS.addressEn,
@@ -91,7 +93,7 @@ export async function runSeed(databaseUrl: string) {
           },
         });
 
-      // 3. Content Blocks (About, Mission, HSE, Values, /privacy v1.0)
+      // 3. Content Blocks (About, GM Message, Vision, Mission, HSE, 5 Values, Directions, /privacy)
       for (const block of SEED_CONTENT_BLOCKS) {
         await tx
           .insert(contentBlocks)
@@ -111,6 +113,18 @@ export async function runSeed(databaseUrl: string) {
             },
           });
       }
+      await tx
+        .update(contentBlocks)
+        .set({ publicationStatus: "draft", updatedAt: new Date() })
+        .where(
+          and(
+            eq(contentBlocks.publicationStatus, "published"),
+            notInArray(
+              contentBlocks.sectionKey,
+              SEED_CONTENT_BLOCKS.map((b) => b.sectionKey),
+            ),
+          ),
+        );
 
       // 4. Timeline Milestones (2000–2025)
       for (const milestone of SEED_TIMELINE_MILESTONES) {
@@ -132,8 +146,20 @@ export async function runSeed(databaseUrl: string) {
             },
           });
       }
+      await tx
+        .update(timelineMilestones)
+        .set({ publicationStatus: "draft", updatedAt: new Date() })
+        .where(
+          and(
+            eq(timelineMilestones.publicationStatus, "published"),
+            notInArray(
+              timelineMilestones.id,
+              SEED_TIMELINE_MILESTONES.map((m) => m.id),
+            ),
+          ),
+        );
 
-      // 5. Organizational Chart Nodes (parent rows ordered before children)
+      // 5. Organizational Chart Nodes (parent rows ordered before children; unpublish replaced v1 nodes)
       for (const node of SEED_ORG_NODES) {
         await tx
           .insert(orgNodes)
@@ -157,8 +183,20 @@ export async function runSeed(databaseUrl: string) {
             },
           });
       }
+      await tx
+        .update(orgNodes)
+        .set({ publicationStatus: "draft", updatedAt: new Date() })
+        .where(
+          and(
+            eq(orgNodes.publicationStatus, "published"),
+            notInArray(
+              orgNodes.id,
+              SEED_ORG_NODES.map((n) => n.id),
+            ),
+          ),
+        );
 
-      // 6. Services (6 proven operational lines)
+      // 6. Services (exact 6 v2 service lines; unpublish replaced v1 services)
       const serviceIdBySlug = new Map<string, string>();
       for (const svc of SEED_SERVICES) {
         const [row] = await tx
@@ -174,6 +212,8 @@ export async function runSeed(databaseUrl: string) {
               summaryEn: svc.summaryEn,
               descriptionAr: svc.descriptionAr,
               descriptionEn: svc.descriptionEn,
+              capabilitiesAr: svc.capabilitiesAr,
+              capabilitiesEn: svc.capabilitiesEn,
               iconKey: svc.iconKey,
               sortOrder: svc.sortOrder,
               isFeatured: svc.isFeatured,
@@ -187,6 +227,18 @@ export async function runSeed(databaseUrl: string) {
           serviceIdBySlug.set(row.slug, row.id);
         }
       }
+      await tx
+        .update(services)
+        .set({ publicationStatus: "draft", isFeatured: false, updatedAt: new Date() })
+        .where(
+          and(
+            eq(services.publicationStatus, "published"),
+            notInArray(
+              services.slug,
+              SEED_SERVICES.map((s) => s.slug),
+            ),
+          ),
+        );
 
       // 7. Client Entities (verified Omani government ministries & municipalities)
       const clientIdBySlug = new Map<string, string>();
@@ -217,8 +269,20 @@ export async function runSeed(databaseUrl: string) {
           clientIdBySlug.set(row.slug, row.id);
         }
       }
+      await tx
+        .update(clientEntities)
+        .set({ publicationStatus: "draft", updatedAt: new Date() })
+        .where(
+          and(
+            eq(clientEntities.publicationStatus, "published"),
+            notInArray(
+              clientEntities.slug,
+              SEED_CLIENT_ENTITIES.map((c) => c.slug),
+            ),
+          ),
+        );
 
-      // 8. Projects (32 scan-backed published + 6 p.75 table-only draft placeholders)
+      // 8. Projects (30 scan-backed published + 2 Seeb/Sadah draft + 6 p.33 table-only draft)
       const projectIdBySlug = new Map<string, string>();
       for (const proj of SEED_PROJECTS) {
         const serviceId = serviceIdBySlug.get(proj.serviceSlug) ?? null;
@@ -289,8 +353,20 @@ export async function runSeed(databaseUrl: string) {
           projectIdBySlug.set(row.slug, row.id);
         }
       }
+      await tx
+        .update(projects)
+        .set({ publicationStatus: "draft", isFeatured: false, updatedAt: new Date() })
+        .where(
+          and(
+            eq(projects.publicationStatus, "published"),
+            notInArray(
+              projects.slug,
+              SEED_PROJECTS.map((p) => p.slug),
+            ),
+          ),
+        );
 
-      // 9. Equipment Fleet (4 verified types from p. 65, no confidential rates, draft placeholder)
+      // 9. Equipment Fleet (kept draft & hidden per decision #8; unpublish any existing published rows)
       for (const item of SEED_EQUIPMENT_FLEET) {
         await tx
           .insert(equipmentFleet)
@@ -314,8 +390,12 @@ export async function runSeed(databaseUrl: string) {
             },
           });
       }
+      await tx
+        .update(equipmentFleet)
+        .set({ publicationStatus: "draft", updatedAt: new Date() })
+        .where(eq(equipmentFleet.publicationStatus, "published"));
 
-      // 10. Awards (draft placeholders awaiting client's official certificates)
+      // 10. Official Classifications (text-only, mediaId = null; unpublish replaced placeholder awards)
       for (const award of SEED_AWARDS) {
         const clientEntityId = award.clientSlug
           ? (clientIdBySlug.get(award.clientSlug) ?? null)
@@ -333,6 +413,7 @@ export async function runSeed(databaseUrl: string) {
             summaryEn: award.summaryEn,
             awardYear: award.awardYear,
             clientEntityId,
+            mediaId: null,
             sortOrder: award.sortOrder,
             publicationStatus: award.publicationStatus,
             isPlaceholder: award.isPlaceholder,
@@ -349,6 +430,7 @@ export async function runSeed(databaseUrl: string) {
               summaryEn: award.summaryEn,
               awardYear: award.awardYear,
               clientEntityId,
+              mediaId: null,
               sortOrder: award.sortOrder,
               publicationStatus: award.publicationStatus,
               isPlaceholder: award.isPlaceholder,
@@ -356,6 +438,18 @@ export async function runSeed(databaseUrl: string) {
             },
           });
       }
+      await tx
+        .update(awards)
+        .set({ publicationStatus: "draft", updatedAt: new Date() })
+        .where(
+          and(
+            eq(awards.publicationStatus, "published"),
+            notInArray(
+              awards.slug,
+              SEED_AWARDS.map((a) => a.slug),
+            ),
+          ),
+        );
 
       // 11. Gallery Items (draft placeholders linked to safe placeholder frames)
       for (const item of SEED_GALLERY_ITEMS) {

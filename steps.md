@@ -7,7 +7,7 @@
 1. **Read context first (once per session):** Read `tech-stack.md`, `plan.md`, and this `steps.md`. Read `content.md` *(local-only, gitignored)* only when seeding verified company facts in Step 1.6.
 2. **Pick the first unchecked step (`- [ ]`)** and execute **only that step**.
 3. **Ask before:** installing global tools (`pnpm`), adding dependencies not listed in `tech-stack.md`, deleting files, or running destructive commands.
-4. **Never leak/commit private data:** Never commit `client.pdf`, `site-data/`, `content.md`, or `.env*`. Never put the raw Civil ID (p. 103), personal Gmails (pp. 49, 103), MOF Beneficiary ID (pp. 79–80), raw contract scans, or watermarked/HSE-unsafe PDF images (pp. 19, 20, 21, 23–25, 27, 30, 31, 33) into code, seeds, or R2.
+4. **Never leak/commit private data:** Never commit `client*.pdf`, `site-data*/`, `content*.md`, or `.env*`. Never put raw Civil IDs, Passport numbers, personal Gmails, MOF Beneficiary IDs, Bank Account numbers, official document/contract scans, or watermarked/HSE-unsafe PDF images into code, seeds, or R2.
 5. **After finishing EVERY step:**
    - Run every command listed under **Verify** for that step and confirm it passes.
    - Change `- [ ]` to `- [x]` in this file and append `(done: YYYY-MM-DD, commit: <short-sha>)`.
@@ -81,7 +81,7 @@
 
 ## Milestone 2 — Separated Theme Layer (`design-1..4`) & Bilingual RTL/LTR Shell
 
-- [x] **Step 2.1 — `next-intl` Bilingual Routing, Bidi Helpers & Arabic Search Normalization** (done: 2026-12-28)
+- [x] **Step 2.1 — `next-intl` Bilingual Routing, Bidi Helpers & Arabic Search Normalization** (done: 2026-12-28, commit: `4950779`)
   - **Goal:** Establish rock-solid `/ar` (default RTL) and `/en` (LTR) routing and formatting utilities.
   - **Actions:**
     - Configure `next-intl` with `locales: ['ar', 'en']`, `defaultLocale: 'ar'`, `localePrefix: 'always'`, redirecting `/` → `/ar`, and **explicitly excluding `/admin`, `/api`, `/_next`, and static files** from locale routing.
@@ -89,7 +89,7 @@
     - Create `src/lib/format.ts`: `formatOMR()` (3 decimals when baisas non-zero, respects `numeral_style`), `formatDate()` (explicit `calendar: 'gregory'` + `timeZone: 'Asia/Muscat'`), `normalizeArabic()` (`أ/إ/آ→ا`, `ة→ه`, `ى→ي`, strip diacritics), and `<BidiLtr>` wrapper (`<bdi dir="ltr">`) for phones, emails, C.R., and tender codes.
   - **Verify:** Vitest tests cover `formatOMR`, Gregorian/`Asia/Muscat` formatting, `normalizeArabic`, and route exclusion rules.
 
-- [x] **Step 2.2 — Separated Tokenized Theme Layer (`design-1`–`design-4`)** (done: 2026-12-28)
+- [x] **Step 2.2 — Separated Tokenized Theme Layer (`design-1`–`design-4`)** (done: 2026-12-28, commit: `89e80f5`)
   - **Goal:** Implement all 4 design skins cleanly via CSS custom properties + thin presentation wrappers without coupling business/data logic.
   - **Actions:**
     - Inspect CSS tokens and fonts from `design-1.html`–`design-4.html` (stripping all base64 blobs and the mock `GE` ERP script).
@@ -99,7 +99,7 @@
     - Build clean, theme-aware SVG placeholder frames (`[PLACEHOLDER]` badge in non-production preview) for missing company photos/logo.
   - **Verify:** `pnpm typecheck && pnpm build` succeed; toggling `active_theme` between `design-1..4` changes CSS tokens and fonts cleanly without touching queries or route logic.
 
-- [x] **Step 2.3 — Bilingual Responsive Header, Mobile Drawer & Footer Shell** (done: 2026-12-28)
+- [x] **Step 2.3 — Bilingual Responsive Header, Mobile Drawer & Footer Shell** (done: 2026-12-28, commit: `f957489`)
   - **Goal:** Build the shared public layout shell with accessible RTL/LTR navigation.
   - **Actions:**
     - Build `src/app/[locale]/layout.tsx` setting `<html lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'} data-theme={settings.activeTheme}>`.
@@ -111,7 +111,7 @@
 
 ## Milestone 3 — Public Pages & Dynamic Content *(Preview-Ready)*
 
-- [x] **Step 3.1 — Public Read-Only Data Access Layer & Strict DTO Projections** (done: 2026-12-28)
+- [x] **Step 3.1 — Public Read-Only Data Access Layer & Strict DTO Projections** (done: 2026-12-28, commit: `a26832c`)
   - **Goal:** Guarantee public pages can NEVER leak `draft`/`private` rows, hidden contract values, or internal fields.
   - **Actions:**
     - Create `src/lib/queries/public.ts` with explicit Drizzle column selections (no `SELECT *`).
@@ -121,20 +121,20 @@
     - Implement dynamic KPI computation (years since `2000`, published projects, governorates, clients, fleet units) merged with optional `site_settings.kpi_overrides`, tagged for Next.js on-demand revalidation (`revalidateTag`).
   - **Verify:** Vitest tests against test Postgres prove `draft`/`private` items are never returned, hidden OMR values are `null`/omitted in DTOs, and internal fields are absent.
 
-- [x] **Step 3.2 — Home Page (`/[locale]`)** (done: 2026-12-28)
+- [x] **Step 3.2 — Home Page (`/[locale]`)** (done: 2026-12-28, commit: `cb07c23`)
   - **Goal:** Render the dynamic, theme-adaptive landing page.
   - **Actions:**
     - Implement theme-adaptive Hero, Dynamic KPI Strip, Company Intro, Core Services Grid, Featured Projects (interactive status filter + accessible `<dialog>` quick-view modal with Escape/focus return + link to detail page), Government Entities/Clients Strip, Latest News (auto-hidden when empty), and Contact CTA band.
   - **Verify:** Home renders live PostgreSQL records in both `/ar` and `/en` across all 4 themes; `pnpm typecheck && pnpm build` pass.
 
-- [x] **Step 3.3 — About (`/[locale]/about`) & Services / Fleet (`/[locale]/services`, `/[locale]/services/[slug]`)** (done: 2026-12-28)
+- [x] **Step 3.3 — About (`/[locale]/about`) & Services / Fleet (`/[locale]/services`, `/[locale]/services/[slug]`)** (done: 2026-12-28, commit: `e758917`)
   - **Goal:** Showcase verified company history, org structure, operational divisions, and equipment capabilities.
   - **Actions:**
     - `/about`: Intro & Overview, Mission & Vision, interactive 2000–2025 Timeline, Organizational Structure tree, HSE & Quality Commitment, and optional Royal Tribute section (`show_royal_tribute`).
     - `/services` & `/services/[slug]`: Service cards/details from DB, linked published projects per service, and Equipment/Fleet Table (controlled by `show_fleet_section`, borrowing Design 4's structured table cleanly in all themes).
   - **Verify:** All routes render in AR & EN; invalid service slugs return proper localized `404`.
 
-- [x] **Step 3.4 — Projects Portfolio & Track Record (`/[locale]/projects`, `/[locale]/projects/[slug]`)** (done: 2026-12-28)
+- [x] **Step 3.4 — Projects Portfolio & Track Record (`/[locale]/projects`, `/[locale]/projects/[slug]`)** (done: 2026-12-28, commit: `be1a631`)
   - **Goal:** Provide a tender-officer-ready filterable portfolio and engineering register.
   - **Actions:**
     - Implement multi-facet filtering by Service, Governorate, Client Entity, Year, Execution Status (`preparation`/`ongoing`/`paused`/`completed`), and Arabic-normalized keyword search (URL query-param synced so links are shareable).
@@ -142,7 +142,7 @@
     - Implement `/projects/[slug]` detail page with verified metadata, client/service badges, and public photo gallery.
   - **Verify:** Filtering, Arabic search normalization (`الابداع`/`الإبداع`), view toggle, and detail pages work in both locales; unpublished slugs return `404`.
 
-- [x] **Step 3.5 — Credentials & Awards, Gallery, News, Privacy Policy & Contact Shell** (done: 2026-12-28)
+- [x] **Step 3.5 — Credentials & Awards, Gallery, News, Privacy Policy & Contact Shell** (done: 2026-12-28, commit: `ea6b1d4`)
   - **Goal:** Complete all remaining public routes.
   - **Actions:**
     - `/credentials`: Directory of government/client entities (`client_entities`), Awards/Certifications/Classifications (`awards`), C.R. `1066362` verification badge, and optional sanitized Company Profile PDF download button (only shown when `profile_pdf_media_id` is set and public).
@@ -152,10 +152,13 @@
     - `/contact`: Verified Salalah (Al-Hasilah) address, map embed/link, `<BidiLtr>` phone/WhatsApp/email/hours, and React Hook Form + Zod 3-tab form UI (Quote / Vendor / Career with `<= 4 MB` PDF CV input and unchecked Oman PDPL cross-border consent checkbox linking to `/privacy`).
   - **Verify:** All routes render cleanly in `/ar` and `/en` with zero hydration warnings; `pnpm typecheck && pnpm lint && pnpm build` pass.
 
+- [x] **Client v2 Content Sync (`client-v2.pdf`, 101 pages)** (done: 2026-12-28; delta in `changes.md`)
+  - **Applied all 8 approved client-v2 decisions:** Migration `0002_v2_vat_and_service_capabilities.sql` (`site_settings.vat_number`, `services.capabilities_ar/en`, no `team_members` table); updated HQ (`Muscat Business Centre – Mezzanine Floor`, `Al Markaz Al Tijari St, Salalah`, GPS `17.022600, 54.093090`), phone `+968 9224 4228`, VAT `OM1100181500`, CR `1066362`, founding year `2000` (`[CHECK]`), printed email `altalluqgoldentraed@gmail.com` (`[CHECK]`), hidden fax; exact 6 v2 services with 4 capabilities each; GM message only (no staff profiles/CVs); 5 text-only classifications (no document scans); 30 published / 8 draft projects (Seeb & Sadah draft, values hidden, verified v1 dates/values retained with provenance); hidden equipment section & client count KPI; idempotent `runSeed()` explicitly unpublishes replaced/removed legacy records with PostgreSQL integration + E2E test coverage.
+
 - [ ] **Step 3.6 — Public Playwright E2E Suite & Regression Content Guard**
   - **Goal:** Lock in bilingual layout, accessibility, and content-hygiene regressions before building `/admin`.
   - **Actions:**
-    - Add Playwright tests covering `/ar` & `/en` at `375×812` and `1440×900`: navigation, language switching on dynamic slugs, project filtering & `<dialog>` keyboard Escape/focus return, bidi formatting of `+968 92244228`, `/privacy` route, and switching across `design-1..4`.
+    - Add Playwright tests covering `/ar` & `/en` at `375×812` and `1440×900`: navigation, language switching on dynamic slugs, project filtering & `<dialog>` keyboard Escape/focus return, bidi formatting of `+968 9224 4228` & VAT `OM1100181500`, `/privacy` route, switching across `design-1..4`, and v2 visibility guards (3 KPIs / hidden client count, visible GM message, hidden fleet section, hidden fax, Seeb & Sadah return `404`).
     - Add **Regression Content Guard** asserting zero legacy/mistranslated strings (`مثال`, `يُضاف لاحقاً`, `The outcome`, `Business president`, `Golden Excellence`, `NATIONAL BANCORP`) appear in rendered public HTML.
   - **Verify:** `pnpm test && pnpm test:e2e` pass 100% green.
 

@@ -8,6 +8,7 @@ export interface PublicShellSettings {
   companyNameAr: string;
   companyNameEn: string;
   crNumber: string;
+  vatNumber: string | null;
   foundedYear: number;
   addressAr: string;
   addressEn: string;
@@ -22,14 +23,17 @@ export interface PublicShellSettings {
 export const FALLBACK_SHELL_SETTINGS: PublicShellSettings = {
   activeTheme: DEFAULT_THEME,
   companyNameAr: "مؤسسة التألق الذهبية للتجارة والمقاولات",
-  companyNameEn: "Al-Ta'lluq Golden Trad. & Cont. Est.",
+  companyNameEn: "Al-Ta'lluq Golden Trading & Contracting Est.",
   crNumber: "1066362",
+  vatNumber: "OM1100181500",
   foundedYear: 2000,
-  addressAr: "الحصيلة، صلالة، محافظة ظفار، سلطنة عُمان",
-  addressEn: "Al-Hasilah, Salalah, Dhofar Governorate, Sultanate of Oman",
+  addressAr:
+    "بناية مسقط للأعمال – الطابق الميزانين، شارع المركز التجاري، صلالة، محافظة ظفار، سلطنة عُمان",
+  addressEn:
+    "Muscat Business Centre – Mezzanine Floor, Al Markaz Al Tijari St, Salalah, Dhofar Governorate, Sultanate of Oman",
   poBox: "98",
   postalCode: "215",
-  phone: "+968 92244228",
+  phone: "+968 9224 4228",
   showNewsSection: false,
   showGallerySection: true,
   showAdminNavLink: false,
@@ -52,6 +56,7 @@ export async function getPublicShellSettings(): Promise<PublicShellSettings> {
           companyNameAr: siteSettings.companyNameAr,
           companyNameEn: siteSettings.companyNameEn,
           crNumber: siteSettings.crNumber,
+          vatNumber: siteSettings.vatNumber,
           foundedYear: siteSettings.foundedYear,
           addressAr: siteSettings.addressAr,
           addressEn: siteSettings.addressEn,
@@ -83,6 +88,7 @@ export async function getPublicShellSettings(): Promise<PublicShellSettings> {
       companyNameAr: settingsRow.companyNameAr,
       companyNameEn: settingsRow.companyNameEn,
       crNumber: settingsRow.crNumber,
+      vatNumber: settingsRow.vatNumber,
       foundedYear: settingsRow.foundedYear,
       addressAr: settingsRow.addressAr,
       addressEn: settingsRow.addressEn,

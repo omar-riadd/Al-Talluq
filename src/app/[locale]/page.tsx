@@ -64,7 +64,6 @@ export default async function LocaleHomePage({
     { value: `${kpis.yearsInBusiness}+`, label: tHome("kpis.yearsLabel") },
     { value: `${kpis.publishedProjects}+`, label: tHome("kpis.projectsLabel") },
     { value: `${kpis.governoratesServed}`, label: tHome("kpis.governoratesLabel") },
-    { value: `${kpis.clientEntities}+`, label: tHome("kpis.clientsLabel") },
     ...(settings.showFleetSection && kpis.fleetUnits > 0
       ? [{ value: `${kpis.fleetUnits}+`, label: tHome("kpis.fleetLabel") }]
       : []),
@@ -84,6 +83,14 @@ export default async function LocaleHomePage({
               <span>
                 {tCommon("crLabel")}: <BidiLtr>{settings.crNumber}</BidiLtr>
               </span>
+              {settings.vatNumber ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {tCommon("vatLabel")}: <BidiLtr>{settings.vatNumber}</BidiLtr>
+                  </span>
+                </>
+              ) : null}
             </div>
 
             <h1 className="font-display text-4xl font-bold leading-tight text-on-brand sm:text-5xl lg:text-6xl">
@@ -124,11 +131,11 @@ export default async function LocaleHomePage({
         </div>
       </section>
 
-      {/* 2. Dynamic KPI Strip */}
+      {/* 2. Dynamic KPI Strip (client count & fleet hidden per approved v2 decisions) */}
       <section className="border-b border-line bg-surface text-ink" data-testid="home-kpi-strip">
         <div
           className={`theme-container grid gap-6 py-10 sm:grid-cols-2 ${
-            kpiItems.length >= 5 ? "lg:grid-cols-5" : "lg:grid-cols-4"
+            kpiItems.length >= 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"
           }`}
         >
           {kpiItems.map((item) => (

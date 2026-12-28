@@ -89,6 +89,22 @@ export default async function ServicesPage({
                       {locale === "ar" ? service.summaryAr : service.summaryEn}
                     </p>
 
+                    {(locale === "ar" ? service.capabilitiesAr : service.capabilitiesEn).length >
+                    0 ? (
+                      <ul className="mt-4 flex flex-wrap gap-2">
+                        {(locale === "ar" ? service.capabilitiesAr : service.capabilitiesEn).map(
+                          (cap) => (
+                            <li
+                              key={cap}
+                              className="border border-line bg-paper px-2.5 py-1 text-xs text-ink"
+                            >
+                              {cap}
+                            </li>
+                          ),
+                        )}
+                      </ul>
+                    ) : null}
+
                     <div className="mt-6">
                       <Link
                         href={`/services/${service.slug}`}

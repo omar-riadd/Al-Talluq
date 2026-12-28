@@ -62,6 +62,11 @@ export default async function CredentialsPage({
             <p className="mt-1 font-display text-2xl font-bold tabular-nums">
               {tCommon("crLabel")}: <BidiLtr>{settings.crNumber}</BidiLtr>
             </p>
+            {settings.vatNumber ? (
+              <p className="mt-1 text-sm font-semibold tabular-nums text-on-brand/90">
+                {tCommon("vatLabel")}: <BidiLtr>{settings.vatNumber}</BidiLtr>
+              </p>
+            ) : null}
             {settings.profilePdf ? (
               <a
                 href={settings.profilePdf.publicUrl}

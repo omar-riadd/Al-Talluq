@@ -92,6 +92,8 @@ Every page pulls structured content from PostgreSQL so both pre-launch placehold
 
 All translatable content uses explicit `_ar` and `_en` columns for predictable querying, indexing, and editorial completeness tracking. Every CMS entity supports **`publication_status` (`'draft' | 'published' | 'private'`)** (guaranteeing private and draft items never reach the public site per `tech-stack.md`) and **`is_placeholder`** (tracking editable placeholders seeded prior to the client's M6 details file).
 
+> **Client-v2 Schema Sync (Migration `0002_v2_vat_and_service_capabilities.sql`, 2026-12-28):** Added nullable `site_settings.vat_number` (`OM1100181500`) and `services.capabilities_ar` / `services.capabilities_en` (`JSONB NOT NULL DEFAULT '[]'`). Per approved v2 decision #5, no `team_members` table is added (only the General Manager's message is published via `content_blocks`). See `changes.md` for full v1→v2 delta.
+
 ```sql
 -- =====================================================================
 -- A. Better Auth Core + Two-Factor + DB Rate-Limit Tables (Drizzle)
@@ -647,6 +649,11 @@ All 4 prototypes (`design-1.html`–`design-4.html`) already share the same unde
 ## 10. Questions & Missing Data for the Client (`[CHECK]` Checklist)
 
 > All items below are **non-blocking for M1–M5 development**: we seed clearly marked editable `[PLACEHOLDER]` records (or `draft` entries) and replace them through `/admin` in **M6** once the client's details file arrives. Production launch (**M7**) is gated on resolving these items.
+>
+> **Client-v2 Approved Decisions Applied (2026-12-28 — see `changes.md`):**
+> - **Adopted from `client-v2.pdf`:** Muscat Business Centre – Mezzanine Floor (`Al Markaz Al Tijari St, Salalah`, GPS `17.022600, 54.093090`, Maps link, 4-step directions), phone `+968 9224 4228`, VAT `OM1100181500` (with CR `1066362`), exact 6 v2 services (no 7th), General Manager's message only (no staff profiles/CVs or `team_members` table), 5 text-only classifications on `/credentials` (never publish scans), updated ministry names, and v2 wording/org chart (15 nodes).
+> - **Hidden / Draft / Preserved:** Fax hidden (`null`); equipment/fleet section hidden (`show_fleet_section = false`); client count KPI hidden (3 KPIs shown); contract values hidden (`show_project_values = false`, `show_value_publicly = false`); Seeb & Sadah projects kept `draft` (`is_featured = false`); verified non-contradicted v1 values & dates preserved with provenance; legacy replaced rows unpublished in DB.
+> - **Still `[CHECK]` for M6/M7:** Founding year `2000` (kept as stated year vs `2009` C.R. registration date), printed email `altalluqgoldentraed@gmail.com` (`traed` spelling / domain email), chosen `design-1..4`, domain/hosting cost approval, WhatsApp/working hours/social links, official vector logo, and real non-stock/HSE-safe project photography.
 
 ### A. Brand, Design & Launch Decisions (Editable Placeholders Until M6)
 1. **`[CHECK]` Chosen Design:** Which of `design-1` through `design-4` should be the live default (and should Design 4's Equipment Fleet Table be enabled if choosing Design 1/2/3)? *(Default during build: `design-1`.)*

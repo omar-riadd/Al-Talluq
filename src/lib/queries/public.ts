@@ -87,6 +87,7 @@ export interface PublicSiteSettingsDTO {
   companyNameAr: string;
   companyNameEn: string;
   crNumber: string;
+  vatNumber: string | null;
   foundedYear: number;
   addressAr: string;
   addressEn: string;
@@ -168,6 +169,8 @@ export interface PublicServiceDTO {
   summaryEn: string;
   descriptionAr: string;
   descriptionEn: string;
+  capabilitiesAr: string[];
+  capabilitiesEn: string[];
   iconKey: string | null;
   sortOrder: number;
   isFeatured: boolean;
@@ -361,26 +364,29 @@ function resolvePublicContractValue(
 export const FALLBACK_PUBLIC_SITE_SETTINGS: PublicSiteSettingsDTO = {
   activeTheme: DEFAULT_THEME,
   companyNameAr: "مؤسسة التألق الذهبية للتجارة والمقاولات",
-  companyNameEn: "Al-Ta'lluq Golden Trad. & Cont. Est.",
+  companyNameEn: "Al-Ta'lluq Golden Trading & Contracting Est.",
   crNumber: "1066362",
+  vatNumber: "OM1100181500",
   foundedYear: 2000,
-  addressAr: "الحصيلة، صلالة، محافظة ظفار، سلطنة عُمان",
-  addressEn: "Al-Hasilah, Salalah, Dhofar Governorate, Sultanate of Oman",
+  addressAr:
+    "بناية مسقط للأعمال – الطابق الميزانين، شارع المركز التجاري، صلالة، محافظة ظفار، سلطنة عُمان",
+  addressEn:
+    "Muscat Business Centre – Mezzanine Floor, Al Markaz Al Tijari St, Salalah, Dhofar Governorate, Sultanate of Oman",
   poBox: "98",
   postalCode: "215",
-  phone: "+968 92244228",
+  phone: "+968 9224 4228",
   whatsapp: null,
   fax: null,
-  email: "",
+  email: "altalluqgoldentraed@gmail.com",
   workingHoursAr: null,
   workingHoursEn: null,
-  googleMapsUrl: null,
-  mapLat: null,
-  mapLng: null,
+  googleMapsUrl: "https://maps.google.com/?q=17.02260,54.09309",
+  mapLat: "17.022600",
+  mapLng: "54.093090",
   socialLinks: {},
   numeralStyle: "western",
   heroTitleAr: "مؤسسة التألق الذهبية للتجارة والمقاولات",
-  heroTitleEn: "Al-Ta'lluq Golden Trad. & Cont. Est.",
+  heroTitleEn: "Al-Ta'lluq Golden Trading & Contracting Est.",
   heroSubtitleAr: null,
   heroSubtitleEn: null,
   logo: null,
@@ -388,7 +394,7 @@ export const FALLBACK_PUBLIC_SITE_SETTINGS: PublicSiteSettingsDTO = {
   profilePdf: null,
   showRoyalTribute: false,
   showNewsSection: false,
-  showFleetSection: true,
+  showFleetSection: false,
   showGallerySection: true,
   showProjectValues: false,
   showAdminNavLink: false,
@@ -409,6 +415,7 @@ async function queryPublicSiteSettings(): Promise<PublicSiteSettingsDTO> {
       companyNameAr: siteSettings.companyNameAr,
       companyNameEn: siteSettings.companyNameEn,
       crNumber: siteSettings.crNumber,
+      vatNumber: siteSettings.vatNumber,
       foundedYear: siteSettings.foundedYear,
       addressAr: siteSettings.addressAr,
       addressEn: siteSettings.addressEn,
@@ -459,6 +466,7 @@ async function queryPublicSiteSettings(): Promise<PublicSiteSettingsDTO> {
     companyNameAr: row.companyNameAr,
     companyNameEn: row.companyNameEn,
     crNumber: row.crNumber,
+    vatNumber: row.vatNumber,
     foundedYear: row.foundedYear,
     addressAr: row.addressAr,
     addressEn: row.addressEn,
@@ -747,6 +755,8 @@ async function queryPublicServices(): Promise<PublicServiceDTO[]> {
       summaryEn: services.summaryEn,
       descriptionAr: services.descriptionAr,
       descriptionEn: services.descriptionEn,
+      capabilitiesAr: services.capabilitiesAr,
+      capabilitiesEn: services.capabilitiesEn,
       iconKey: services.iconKey,
       coverMediaId: services.coverMediaId,
       sortOrder: services.sortOrder,
@@ -768,6 +778,8 @@ async function queryPublicServices(): Promise<PublicServiceDTO[]> {
     summaryEn: row.summaryEn,
     descriptionAr: row.descriptionAr,
     descriptionEn: row.descriptionEn,
+    capabilitiesAr: row.capabilitiesAr ?? [],
+    capabilitiesEn: row.capabilitiesEn ?? [],
     iconKey: row.iconKey,
     sortOrder: row.sortOrder,
     isFeatured: row.isFeatured,
@@ -795,6 +807,8 @@ async function queryPublicServiceBySlug(slug: string): Promise<PublicServiceDTO 
       summaryEn: services.summaryEn,
       descriptionAr: services.descriptionAr,
       descriptionEn: services.descriptionEn,
+      capabilitiesAr: services.capabilitiesAr,
+      capabilitiesEn: services.capabilitiesEn,
       iconKey: services.iconKey,
       coverMediaId: services.coverMediaId,
       sortOrder: services.sortOrder,
@@ -819,6 +833,8 @@ async function queryPublicServiceBySlug(slug: string): Promise<PublicServiceDTO 
     summaryEn: row.summaryEn,
     descriptionAr: row.descriptionAr,
     descriptionEn: row.descriptionEn,
+    capabilitiesAr: row.capabilitiesAr ?? [],
+    capabilitiesEn: row.capabilitiesEn ?? [],
     iconKey: row.iconKey,
     sortOrder: row.sortOrder,
     isFeatured: row.isFeatured,

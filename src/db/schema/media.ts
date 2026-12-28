@@ -66,6 +66,7 @@ export const siteSettings = pgTable(
     companyNameAr: text("company_name_ar").notNull(),
     companyNameEn: text("company_name_en").notNull(),
     crNumber: text("cr_number").notNull(),
+    vatNumber: text("vat_number"),
     foundedYear: smallint("founded_year").notNull().default(2000),
     addressAr: text("address_ar").notNull(),
     addressEn: text("address_en").notNull(),

@@ -31,6 +31,9 @@ export default async function AboutPage({
   const byKey = new Map(blocks.map((block) => [block.sectionKey, block]));
   const introBlock = byKey.get("intro");
   const aboutBlock = byKey.get("about");
+  const gmMessageBlock = byKey.get("gm_message");
+  const visionBlock = byKey.get("vision");
+  const missionBlock = byKey.get("mission");
   const missionVisionBlock = byKey.get("mission_vision");
   const hseBlock = byKey.get("hse_policy");
   const valueBlocks = blocks.filter((b) => b.groupName === "values");
@@ -48,6 +51,12 @@ export default async function AboutPage({
           <p className="max-w-2xl text-base text-on-brand/85">{tAbout("subtitle")}</p>
           <p className="text-xs text-on-brand/75">
             {tCommon("crLabel")}: <BidiLtr>{settings.crNumber}</BidiLtr>
+            {settings.vatNumber ? (
+              <>
+                {" · "}
+                {tCommon("vatLabel")}: <BidiLtr>{settings.vatNumber}</BidiLtr>
+              </>
+            ) : null}
           </p>
         </div>
       </section>
@@ -90,11 +99,72 @@ export default async function AboutPage({
         </div>
       </section>
 
-      {/* Mission, Vision & Core Values */}
-      {missionVisionBlock || valueBlocks.length > 0 ? (
+      {/* General Manager's Message (Decision #5: leadership message only, no staff profiles/CVs) */}
+      {gmMessageBlock ? (
+        <section
+          className="border-b border-line bg-surface py-16 md:py-20"
+          data-testid="gm-message-section"
+        >
+          <div className="theme-container max-w-4xl">
+            <div
+              className="border-s-4 border-accent bg-paper p-6 md:p-10"
+              style={{ borderRadius: "var(--theme-radius)" }}
+            >
+              <p className="text-xs font-bold uppercase tracking-wider text-accent">
+                {tAbout("gmMessageEyebrow")}
+              </p>
+              <h2 className="mt-2 font-display text-2xl font-bold text-ink md:text-3xl">
+                {locale === "ar" ? gmMessageBlock.titleAr : gmMessageBlock.titleEn}
+              </h2>
+              <p className="mt-5 whitespace-pre-line text-base leading-relaxed text-ink-muted">
+                {locale === "ar" ? gmMessageBlock.bodyAr : gmMessageBlock.bodyEn}
+              </p>
+              <footer className="mt-6 border-t border-line pt-4">
+                <p className="font-display text-lg font-bold text-ink">
+                  {tAbout("gmMessageSignatory")}
+                </p>
+                <p className="text-xs text-ink-muted">{tAbout("gmMessageRole")}</p>
+              </footer>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {/* Vision, Mission & Core Values */}
+      {visionBlock || missionBlock || missionVisionBlock || valueBlocks.length > 0 ? (
         <section className="border-b border-line bg-surface-alt py-16 md:py-20">
           <div className="theme-container space-y-12">
-            {missionVisionBlock ? (
+            {visionBlock || missionBlock ? (
+              <div className="grid gap-6 lg:grid-cols-2">
+                {visionBlock ? (
+                  <article
+                    className="border border-line bg-surface p-6 md:p-8"
+                    style={{ borderRadius: "var(--theme-radius)" }}
+                  >
+                    <h2 className="font-display text-2xl font-bold text-ink md:text-3xl">
+                      {locale === "ar" ? visionBlock.titleAr : visionBlock.titleEn}
+                    </h2>
+                    <p className="mt-4 whitespace-pre-line text-base leading-relaxed text-ink-muted">
+                      {locale === "ar" ? visionBlock.bodyAr : visionBlock.bodyEn}
+                    </p>
+                  </article>
+                ) : null}
+
+                {missionBlock ? (
+                  <article
+                    className="border border-line bg-surface p-6 md:p-8"
+                    style={{ borderRadius: "var(--theme-radius)" }}
+                  >
+                    <h2 className="font-display text-2xl font-bold text-ink md:text-3xl">
+                      {locale === "ar" ? missionBlock.titleAr : missionBlock.titleEn}
+                    </h2>
+                    <p className="mt-4 whitespace-pre-line text-base leading-relaxed text-ink-muted">
+                      {locale === "ar" ? missionBlock.bodyAr : missionBlock.bodyEn}
+                    </p>
+                  </article>
+                ) : null}
+              </div>
+            ) : missionVisionBlock ? (
               <div
                 className="border border-line bg-surface p-6 md:p-10"
                 style={{ borderRadius: "var(--theme-radius)" }}

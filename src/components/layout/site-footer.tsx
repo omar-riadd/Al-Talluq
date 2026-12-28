@@ -53,6 +53,12 @@ export async function SiteFooter({ locale, settings }: SiteFooterProps) {
           ) : null}
           <p className="text-sm text-on-brand/85">
             {tCommon("crLabel")}: <BidiLtr>{settings.crNumber}</BidiLtr>
+            {settings.vatNumber ? (
+              <>
+                {" · "}
+                {tCommon("vatLabel")}: <BidiLtr>{settings.vatNumber}</BidiLtr>
+              </>
+            ) : null}
           </p>
         </div>
 

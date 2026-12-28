@@ -329,7 +329,7 @@ describe.skipIf(!hasDatabase)("Public Read-Only DAL & Strict DTO Projections (St
     const computed = await getPublicKpis();
 
     expect(computed.yearsInBusiness).toBeGreaterThanOrEqual(25);
-    expect(computed.publishedProjects).toBeGreaterThanOrEqual(34); // 32 seeded + 2 test published
+    expect(computed.publishedProjects).toBeGreaterThanOrEqual(32); // 30 v2 seeded + 2 test published
     expect(computed.governoratesServed).toBeGreaterThanOrEqual(5);
     expect(computed.clientEntities).toBeGreaterThanOrEqual(10);
     expect(computed.fleetUnits).toBe(0); // seeded fleet entries are draft

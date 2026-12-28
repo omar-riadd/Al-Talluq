@@ -28,6 +28,7 @@ export default async function ServiceDetailPage({
   const title = locale === "ar" ? service.titleAr : service.titleEn;
   const summary = locale === "ar" ? service.summaryAr : service.summaryEn;
   const description = locale === "ar" ? service.descriptionAr : service.descriptionEn;
+  const capabilities = locale === "ar" ? service.capabilitiesAr : service.capabilitiesEn;
 
   return (
     <main>
@@ -48,10 +49,27 @@ export default async function ServiceDetailPage({
 
       <section className="border-b border-line bg-paper py-16">
         <div className="theme-container flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
-          <div className="max-w-3xl space-y-4">
+          <div className="max-w-3xl space-y-6">
             <p className="whitespace-pre-line text-base leading-relaxed text-ink-muted">
               {description || summary}
             </p>
+            {capabilities.length > 0 ? (
+              <div className="space-y-3">
+                <h2 className="font-display text-lg font-bold text-ink">
+                  {tServices("capabilitiesTitle")}
+                </h2>
+                <ul className="grid gap-3 sm:grid-cols-2">
+                  {capabilities.map((cap) => (
+                    <li
+                      key={cap}
+                      className="border-s-4 border-accent bg-surface px-4 py-2.5 text-sm font-medium text-ink"
+                    >
+                      {cap}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
           </div>
           <div className="shrink-0">
             <Link

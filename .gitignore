@@ -1,7 +1,7 @@
 # Client raw data (never commit per tech-stack.md)
-client.pdf
-site-data/
-content.md
+client*.pdf
+site-data*/
+content*.md
 
 # Environment & secrets (commit .env.example only)
 .env

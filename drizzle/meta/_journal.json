@@ -15,6 +15,13 @@
       "when": 1798479164384,
       "tag": "0001_better_auth_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798491910919,
+      "tag": "0002_v2_vat_and_service_capabilities",
+      "breakpoints": true
     }
   ]
 }

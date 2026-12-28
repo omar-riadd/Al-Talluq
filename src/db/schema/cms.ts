@@ -6,6 +6,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   numeric,
   pgTable,
   smallint,
@@ -101,6 +102,14 @@ export const services = pgTable(
     summaryEn: text("summary_en").notNull(),
     descriptionAr: text("description_ar").notNull().default(""),
     descriptionEn: text("description_en").notNull().default(""),
+    capabilitiesAr: jsonb("capabilities_ar")
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    capabilitiesEn: jsonb("capabilities_en")
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     iconKey: text("icon_key"),
     coverMediaId: uuid("cover_media_id").references(() => mediaAssets.id, {
       onDelete: "set null",
