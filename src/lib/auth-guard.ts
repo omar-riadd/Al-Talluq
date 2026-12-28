@@ -7,7 +7,11 @@ import { auth } from "@/lib/auth";
 export type UserRole = "admin" | "editor";
 
 export type AuthErrorCode =
-  "UNAUTHENTICATED" | "ACCOUNT_INACTIVE" | "FORBIDDEN_ROLE" | "TWO_FACTOR_REQUIRED";
+  | "UNAUTHENTICATED"
+  | "ACCOUNT_INACTIVE"
+  | "FORBIDDEN_ROLE"
+  | "TWO_FACTOR_REQUIRED"
+  | "PASSWORD_CHANGE_REQUIRED";
 
 export class AuthError extends Error {
   readonly status: 401 | 403;
@@ -28,6 +32,7 @@ export interface AuthenticatedUser {
   role: UserRole;
   isActive: boolean;
   twoFactorEnabled: boolean;
+  mustChangePassword: boolean;
 }
 
 export interface RequireAuthOptions {
@@ -38,6 +43,11 @@ export interface RequireAuthOptions {
    * Defaults to `true` for defense-in-depth; set to `false` only on the 2FA enrollment flow itself.
    */
   require2FA?: boolean;
+  /**
+   * Allow users with `mustChangePassword = true`.
+   * Defaults to `false`; set to `true` only on the first-login password change flow itself.
+   */
+  allowPasswordChangePending?: boolean;
   /** Optional explicit request headers (used in Route Handlers and tests). */
   headers?: Headers;
 }
@@ -63,6 +73,7 @@ export async function requireAuth(options: RequireAuthOptions = {}): Promise<Aut
       role: user.role,
       isActive: user.isActive,
       twoFactorEnabled: user.twoFactorEnabled,
+      mustChangePassword: user.mustChangePassword,
     })
     .from(user)
     .where(eq(user.id, sessionResult.user.id))
@@ -85,6 +96,14 @@ export async function requireAuth(options: RequireAuthOptions = {}): Promise<Aut
     throw new AuthError(403, "FORBIDDEN_ROLE", "Insufficient permissions for this action.");
   }
 
+  if (!options.allowPasswordChangePending && dbUser.mustChangePassword) {
+    throw new AuthError(
+      403,
+      "PASSWORD_CHANGE_REQUIRED",
+      "You must change your temporary password before continuing.",
+    );
+  }
+
   const enforce2FA = options.require2FA ?? true;
   if (enforce2FA && verifiedRole === "admin" && !dbUser.twoFactorEnabled) {
     throw new AuthError(
@@ -101,5 +120,6 @@ export async function requireAuth(options: RequireAuthOptions = {}): Promise<Aut
     role: verifiedRole,
     isActive: dbUser.isActive,
     twoFactorEnabled: dbUser.twoFactorEnabled,
+    mustChangePassword: dbUser.mustChangePassword,
   };
 }

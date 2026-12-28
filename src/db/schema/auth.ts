@@ -12,6 +12,7 @@ export const user = pgTable(
     role: text("role").notNull().default("editor"),
     twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
     isActive: boolean("is_active").notNull().default(true),
+    mustChangePassword: boolean("must_change_password").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

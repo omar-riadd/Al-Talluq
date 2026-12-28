@@ -205,7 +205,7 @@
     - Build `/admin/content` (Content Blocks including About/Mission/HSE/`/privacy`), `/admin/timeline`, `/admin/org-chart`, `/admin/fleet`, and `/admin/news` with bilingual CRUD, sort ordering, `publication_status`, `is_placeholder`, audit logging, and cache revalidation.
   - **Verify:** Switching `active_theme` in `/admin/settings` immediately updates public `/ar` and `/en`; `editor` attempting a settings mutation receives `403`.
 
-- [ ] **Step 4.5 — `/admin/inquiries`, `/admin/users`, `/admin/audit-logs` & Admin E2E Suite**
+- [x] **Step 4.5 — `/admin/inquiries`, `/admin/users`, `/admin/audit-logs` & Admin E2E Suite** (done: 2026-12-29)
   - **Goal:** Complete Inquiry Inbox (with Oman PDPL erasure), staff/role management, audit log viewer, and end-to-end RBAC verification.
   - **Actions:**
     - Build `/admin/inquiries`: filter by tab (`quote`/`vendor`/`career`/`general`) & workflow status (`new`/`in_review`/`replied`/`archived`), edit status & internal notes, securely download CVs via `/api/admin/attachments/[id]`, **formula-safe CSV export** (prefixing `=`, `+`, `-`, `@`, `\t`, `\r` with `'`, `admin` only), **1-click PDPL Data Subject Erasure** (`admin` only: deletes inquiry row + private R2 CV object + writes PII-free `pdpl_erasure` audit entry), and 12-month archived CV purge action (`admin` only).

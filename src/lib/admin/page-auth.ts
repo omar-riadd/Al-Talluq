@@ -18,8 +18,14 @@ export async function requireAdminPageAuth(
     return await requireAuth(options);
   } catch (err) {
     if (err instanceof AuthError) {
+      if (err.code === "PASSWORD_CHANGE_REQUIRED") {
+        redirect("/admin/change-password");
+      }
       if (err.code === "TWO_FACTOR_REQUIRED") {
         redirect("/admin/2fa");
+      }
+      if (err.code === "FORBIDDEN_ROLE") {
+        redirect("/admin");
       }
       redirect("/admin/login");
     }

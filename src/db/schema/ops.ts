@@ -27,6 +27,7 @@ export const inquiries = pgTable(
     consentAcceptedAt: timestamp("consent_accepted_at", { withTimezone: true }).notNull(),
     consentVersion: text("consent_version").notNull(),
     status: text("status").notNull().default("new"),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
     internalNotes: text("internal_notes").notNull().default(""),
     ipHash: text("ip_hash"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
