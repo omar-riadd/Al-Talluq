@@ -185,7 +185,7 @@
     - Build `/admin/media` library UI (upload, bilingual alt text, copy/attach, safe delete).
   - **Verify:** Vitest tests verify magic-byte validation, `> 4 MB` rejection, EXIF stripping, SVG restriction to `admin`, `public_url IS NULL` for private assets, and `401` on unauthenticated `/api/admin/attachments/[id]`.
 
-- [ ] **Step 4.3 — `/admin` CRUD: Services, Projects, Awards, Clients & Gallery**
+- [x] **Step 4.3 — `/admin` CRUD: Services, Projects, Awards, Clients & Gallery** (done: 2026-12-29)
   - **Goal:** Make all core portfolio & credential entities fully editable in AR & EN via Server Actions.
   - **Actions:**
     - Implement Zod-validated Server Actions (`requireAuth` on every action + `audit_logs` + `revalidateTag`/`revalidatePath`) and `shadcn/ui` + React Hook Form screens for:

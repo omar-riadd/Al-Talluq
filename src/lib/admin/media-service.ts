@@ -1,4 +1,4 @@
-import { desc, eq, or } from "drizzle-orm";
+import { and, desc, eq, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import {
@@ -8,6 +8,7 @@ import {
   galleryItems,
   newsPosts,
   projectMedia,
+  projects,
   services,
 } from "@/db/schema/cms";
 import { mediaAssets, siteSettings } from "@/db/schema/media";
@@ -38,6 +39,20 @@ export class MediaInUseError extends Error {
   constructor(references: string[]) {
     super(`Cannot delete media asset while still referenced by: ${references.join(", ")}.`);
     this.name = "MediaInUseError";
+    this.references = references;
+  }
+}
+
+export class MediaVisibilityConflictError extends Error {
+  readonly status = 409 as const;
+  readonly code = "MEDIA_USED_BY_PUBLIC_RECORD" as const;
+  readonly references: string[];
+
+  constructor(references: string[]) {
+    super(
+      `Cannot change media asset to private while referenced by public records: ${references.join(", ")}.`,
+    );
+    this.name = "MediaVisibilityConflictError";
     this.references = references;
   }
 }
@@ -350,4 +365,202 @@ export async function deleteMediaAsset(params: {
   });
 
   return { deletedId: validId };
+}
+
+/**
+ * Checks every public-facing table and column (including single, logo, OG, profile PDF,
+ * cover, and project_media images) to see if any published/public record references `mediaId`.
+ */
+export async function findPublicMediaReferences(mediaId: string): Promise<string[]> {
+  const validId = uuidSchema.parse(mediaId);
+
+  const [
+    settingsRef,
+    contentRef,
+    serviceRef,
+    clientRef,
+    projectMediaRef,
+    awardRef,
+    galleryRef,
+    newsRef,
+  ] = await Promise.all([
+    db
+      .select({ id: siteSettings.id })
+      .from(siteSettings)
+      .where(
+        or(
+          eq(siteSettings.logoMediaId, validId),
+          eq(siteSettings.ogImageMediaId, validId),
+          eq(siteSettings.profilePdfMediaId, validId),
+        ),
+      )
+      .limit(1),
+    db
+      .select({ id: contentBlocks.id })
+      .from(contentBlocks)
+      .where(
+        and(eq(contentBlocks.mediaId, validId), eq(contentBlocks.publicationStatus, "published")),
+      )
+      .limit(1),
+    db
+      .select({ id: services.id })
+      .from(services)
+      .where(and(eq(services.coverMediaId, validId), eq(services.publicationStatus, "published")))
+      .limit(1),
+    db
+      .select({ id: clientEntities.id })
+      .from(clientEntities)
+      .where(
+        and(
+          eq(clientEntities.logoMediaId, validId),
+          eq(clientEntities.publicationStatus, "published"),
+        ),
+      )
+      .limit(1),
+    db
+      .select({ id: projectMedia.id })
+      .from(projectMedia)
+      .innerJoin(projects, eq(projectMedia.projectId, projects.id))
+      .where(and(eq(projectMedia.mediaId, validId), eq(projects.publicationStatus, "published")))
+      .limit(1),
+    db
+      .select({ id: awards.id })
+      .from(awards)
+      .where(and(eq(awards.mediaId, validId), eq(awards.publicationStatus, "published")))
+      .limit(1),
+    db
+      .select({ id: galleryItems.id })
+      .from(galleryItems)
+      .where(
+        and(eq(galleryItems.mediaId, validId), eq(galleryItems.publicationStatus, "published")),
+      )
+      .limit(1),
+    db
+      .select({ id: newsPosts.id })
+      .from(newsPosts)
+      .where(and(eq(newsPosts.coverMediaId, validId), eq(newsPosts.publicationStatus, "published")))
+      .limit(1),
+  ]);
+
+  const refs: string[] = [];
+  if (settingsRef.length > 0) refs.push("site_settings");
+  if (contentRef.length > 0) refs.push("content_blocks");
+  if (serviceRef.length > 0) refs.push("services");
+  if (clientRef.length > 0) refs.push("client_entities");
+  if (projectMediaRef.length > 0) refs.push("project_media");
+  if (awardRef.length > 0) refs.push("awards");
+  if (galleryRef.length > 0) refs.push("gallery_items");
+  if (newsRef.length > 0) refs.push("news_posts");
+  return refs;
+}
+
+/**
+ * Admin-only action to move a public media asset back to the private bucket.
+ * Blocked (409 MEDIA_USED_BY_PUBLIC_RECORD) if ANY published/public record references it.
+ */
+export async function makeMediaPrivate(params: {
+  id: string;
+  headers?: Headers;
+}): Promise<AdminMediaAssetDTO> {
+  const actor = await requireAuth({
+    roles: ["admin"],
+    require2FA: true,
+    headers: params.headers,
+  });
+
+  const validId = uuidSchema.parse(params.id);
+  const [existing] = await db
+    .select()
+    .from(mediaAssets)
+    .where(eq(mediaAssets.id, validId))
+    .limit(1);
+
+  if (!existing) {
+    throw new MediaNotFoundError();
+  }
+  if (existing.bucketVisibility === "private") {
+    throw new MediaStateError("This media asset is already private.");
+  }
+
+  const publicRefs = await findPublicMediaReferences(validId);
+  if (publicRefs.length > 0) {
+    throw new MediaVisibilityConflictError(publicRefs);
+  }
+
+  const bytes = await getStorageObjectBuffer({
+    visibility: "public",
+    storageKey: existing.storageKey,
+  });
+
+  const ext = existing.storageKey.split(".").pop() || "bin";
+  const newPrivateKey = buildStorageKey("private", ext);
+  await putStorageObject({
+    visibility: "private",
+    storageKey: newPrivateKey,
+    body: bytes,
+    contentType: existing.mimeType,
+  });
+
+  const [updated] = await db
+    .update(mediaAssets)
+    .set({
+      storageKey: newPrivateKey,
+      bucketVisibility: "private",
+      publicUrl: null,
+    })
+    .where(eq(mediaAssets.id, existing.id))
+    .returning();
+
+  await deleteStorageObject({
+    visibility: "public",
+    storageKey: existing.storageKey,
+  });
+
+  await db.insert(auditLogs).values({
+    userId: actor.id,
+    action: "update",
+    entityType: "media_assets",
+    entityId: existing.id,
+    summary: "Moved unreferenced public media asset to private bucket.",
+  });
+
+  return {
+    ...updated!,
+    bucketVisibility: "private",
+  };
+}
+
+/**
+ * Ensures every provided mediaId exists and has `bucket_visibility = 'public'` with a non-null `public_url`.
+ * Prevents attaching private media (CVs, private PDFs, etc.) to any public CMS entity field.
+ */
+export async function assertPublicMediaIds(
+  mediaIds: Array<string | null | undefined>,
+): Promise<void> {
+  const uniqueIds = Array.from(
+    new Set(mediaIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0)),
+  );
+  if (uniqueIds.length === 0) return;
+
+  for (const id of uniqueIds) {
+    const validId = uuidSchema.parse(id);
+    const [row] = await db
+      .select({
+        id: mediaAssets.id,
+        bucketVisibility: mediaAssets.bucketVisibility,
+        publicUrl: mediaAssets.publicUrl,
+      })
+      .from(mediaAssets)
+      .where(eq(mediaAssets.id, validId))
+      .limit(1);
+
+    if (!row) {
+      throw new MediaNotFoundError(`Referenced media asset (${validId}) does not exist.`);
+    }
+    if (row.bucketVisibility !== "public" || !row.publicUrl) {
+      throw new MediaStateError(
+        `Private media asset (${validId}) cannot be attached to a public CMS record.`,
+      );
+    }
+  }
 }

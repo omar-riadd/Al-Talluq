@@ -188,173 +188,92 @@ describe.skipIf(!hasDatabase)("Idempotent v2 database seed & unpublishing replac
     }
   });
 
-  it("unpublishes removed and replaced v1 records in an existing database when re-seeded", async () => {
-    const legacyServiceSlugs = [
-      "general-construction",
-      "municipal-cleaning-fm-manpower",
-      "heavy-equipment-recovery-rental",
-    ];
-    const legacyOrgId = "20000000-0000-4000-8000-000000000001";
-    const legacyBlockKey = "mission_vision";
-    const legacyAwardSlug = "placeholder-tender-board-classification";
-    const legacyProjectSlug = "western-roads-interlock-dhofar";
-    const fleetItemId = "30000000-0000-4000-8000-000000000001";
+  it("never overwrites, unpublishes, or restores content edited, added, or deleted in /admin when re-seeded", async () => {
+    const customServiceSlug = "admin-custom-service-preserve";
+    const editedServiceSlug = "landscaping";
+    const deletedProjectSlug = "sur-fishing-port-walkway";
 
-    // Simulate an existing v1 database with legacy published records + published Seeb/Sadah/fleet
-    for (const slug of legacyServiceSlugs) {
+    const [origService] = await db
+      .select()
+      .from(services)
+      .where(eq(services.slug, editedServiceSlug))
+      .limit(1);
+    const [origProject] = await db
+      .select()
+      .from(projects)
+      .where(eq(projects.slug, deletedProjectSlug))
+      .limit(1);
+    expect(origService).toBeDefined();
+    expect(origProject).toBeDefined();
+
+    try {
+      // 1. Simulate /admin editing an existing seeded service
       await db
-        .insert(services)
-        .values({
-          slug,
-          pillarCode: "legacy",
-          titleAr: `خدمة قديمة ${slug}`,
-          titleEn: `Legacy Service ${slug}`,
-          summaryAr: "ملخص",
-          summaryEn: "Summary",
-          publicationStatus: "published",
-          isFeatured: true,
-        })
-        .onConflictDoUpdate({
-          target: services.slug,
-          set: { publicationStatus: "published", isFeatured: true },
-        });
-    }
+        .update(services)
+        .set({ titleEn: "Edited Landscaping Title" })
+        .where(eq(services.slug, editedServiceSlug));
 
-    await db
-      .insert(contentBlocks)
-      .values({
-        sectionKey: legacyBlockKey,
-        groupName: "about",
-        titleAr: "مهمتنا ورؤيتنا",
-        titleEn: "Our Mission & Vision",
-        bodyAr: "نص قديم",
-        bodyEn: "Legacy body",
-        publicationStatus: "published",
-      })
-      .onConflictDoUpdate({
-        target: contentBlocks.sectionKey,
-        set: { publicationStatus: "published" },
-      });
-
-    await db
-      .insert(orgNodes)
-      .values({
-        id: legacyOrgId,
-        parentId: null,
-        titleAr: "المدير التنفيذي",
-        titleEn: "Executive Director",
-        publicationStatus: "published",
-      })
-      .onConflictDoUpdate({
-        target: orgNodes.id,
-        set: { publicationStatus: "published" },
-      });
-
-    await db
-      .insert(awards)
-      .values({
-        slug: legacyAwardSlug,
-        category: "classification",
-        titleAr: "[PLACEHOLDER] تصنيف قديم",
-        titleEn: "[PLACEHOLDER] Legacy Classification",
-        issuerAr: "جهة",
-        issuerEn: "Issuer",
-        publicationStatus: "published",
-      })
-      .onConflictDoUpdate({
-        target: awards.slug,
-        set: { publicationStatus: "published" },
-      });
-
-    await db
-      .insert(projects)
-      .values({
-        slug: legacyProjectSlug,
-        titleAr: "الطرق الغربية",
-        titleEn: "Western Roads",
-        governorateAr: "محافظة ظفار",
-        governorateEn: "Dhofar",
-        status: "completed",
-        progressPct: 100,
+      // 2. Simulate /admin creating & publishing a brand-new service
+      await db.insert(services).values({
+        slug: customServiceSlug,
+        pillarCode: "custom",
+        titleAr: "خدمة مضافة من لوحة الإدارة",
+        titleEn: "Admin Added Service",
+        summaryAr: "ملخص",
+        summaryEn: "Summary",
         publicationStatus: "published",
         isFeatured: true,
-      })
-      .onConflictDoUpdate({
-        target: projects.slug,
-        set: { publicationStatus: "published", isFeatured: true },
       });
 
-    // Also simulate Seeb, Sadah, and equipment fleet previously published
-    await db
-      .update(projects)
-      .set({ publicationStatus: "published", isFeatured: true })
-      .where(inArray(projects.slug, DRAFT_FLAGSHIP_SLUGS));
+      // 3. Simulate /admin deleting a seeded project
+      await db.delete(projects).where(eq(projects.slug, deletedProjectSlug));
 
-    await db
-      .update(equipmentFleet)
-      .set({ publicationStatus: "published" })
-      .where(eq(equipmentFleet.id, fleetItemId));
+      // Re-run seed against the already-initialized DB
+      const result = await runSeed(databaseUrl!);
+      expect(result.seeded).toBe(false);
 
-    // Re-run v2 seed against the existing database
-    await runSeed(databaseUrl!);
+      // Verify: edited service was NOT overwritten
+      const [afterEdit] = await db
+        .select()
+        .from(services)
+        .where(eq(services.slug, editedServiceSlug))
+        .limit(1);
+      expect(afterEdit?.titleEn).toBe("Edited Landscaping Title");
 
-    // 1. Verify raw DB rows were unpublished (draft) rather than left published
-    const [dbLegacyServices, dbLegacyBlock, dbLegacyOrg, dbLegacyAward, dbLegacyProj, dbFleet] =
-      await Promise.all([
-        db.select().from(services).where(inArray(services.slug, legacyServiceSlugs)),
-        db.select().from(contentBlocks).where(eq(contentBlocks.sectionKey, legacyBlockKey)),
-        db.select().from(orgNodes).where(eq(orgNodes.id, legacyOrgId)),
-        db.select().from(awards).where(eq(awards.slug, legacyAwardSlug)),
-        db
-          .select()
-          .from(projects)
-          .where(inArray(projects.slug, [legacyProjectSlug, ...DRAFT_FLAGSHIP_SLUGS])),
-        db.select().from(equipmentFleet).where(eq(equipmentFleet.id, fleetItemId)),
+      // Verify: newly published admin service was NOT unpublished
+      const [afterCustom] = await db
+        .select()
+        .from(services)
+        .where(eq(services.slug, customServiceSlug))
+        .limit(1);
+      expect(afterCustom?.publicationStatus).toBe("published");
+
+      // Verify: deleted project was NOT restored
+      const afterDeleted = await db
+        .select()
+        .from(projects)
+        .where(eq(projects.slug, deletedProjectSlug))
+        .limit(1);
+      expect(afterDeleted).toHaveLength(0);
+
+      // Verify: public DAL reflects the current DB state cleanly
+      const [pubSvc, pubDelProj] = await Promise.all([
+        getPublicServiceBySlug(customServiceSlug),
+        getPublicProjectBySlug(deletedProjectSlug),
       ]);
-
-    expect(dbLegacyServices.every((s) => s.publicationStatus === "draft")).toBe(true);
-    expect(dbLegacyBlock[0]?.publicationStatus).toBe("draft");
-    expect(dbLegacyOrg[0]?.publicationStatus).toBe("draft");
-    expect(dbLegacyAward[0]?.publicationStatus).toBe("draft");
-    expect(dbLegacyProj.every((p) => p.publicationStatus === "draft")).toBe(true);
-    expect(dbFleet[0]?.publicationStatus).toBe("draft");
-
-    // 2. Verify Public DAL excludes every replaced/removed/demoted record
-    const [
-      publicServices,
-      publicProjects,
-      publicAwards,
-      publicBlocks,
-      publicOrg,
-      publicFleet,
-      legacySvcBySlug,
-      seebBySlug,
-      sadahBySlug,
-      legacyProjBySlug,
-    ] = await Promise.all([
-      getPublicServices(),
-      getPublicProjects(),
-      getPublicAwards(),
-      getPublicContentBlocks(),
-      getPublicOrgNodes(),
-      getPublicEquipmentFleet(),
-      getPublicServiceBySlug("municipal-cleaning-fm-manpower"),
-      getPublicProjectBySlug("seeb-commercial-beautification"),
-      getPublicProjectBySlug("sadah-wali-residence"),
-      getPublicProjectBySlug(legacyProjectSlug),
-    ]);
-
-    expect(publicServices.map((s) => s.slug).sort()).toEqual([...V2_SERVICE_SLUGS].sort());
-    expect(legacySvcBySlug).toBeNull();
-    expect(seebBySlug).toBeNull();
-    expect(sadahBySlug).toBeNull();
-    expect(legacyProjBySlug).toBeNull();
-    expect(publicProjects.map((p) => p.slug)).not.toContain(legacyProjectSlug);
-    expect(publicProjects.map((p) => p.slug)).not.toContain("seeb-commercial-beautification");
-    expect(publicProjects.map((p) => p.slug)).not.toContain("sadah-wali-residence");
-    expect(publicAwards.map((a) => a.slug)).not.toContain(legacyAwardSlug);
-    expect(publicBlocks.map((b) => b.sectionKey)).not.toContain(legacyBlockKey);
-    expect(publicOrg.map((n) => n.id)).not.toContain(legacyOrgId);
-    expect(publicFleet).toEqual([]);
+      expect(pubSvc?.slug).toBe(customServiceSlug);
+      expect(pubDelProj).toBeNull();
+    } finally {
+      await db.delete(services).where(eq(services.slug, customServiceSlug));
+      if (origService) {
+        await db
+          .update(services)
+          .set({ titleEn: origService.titleEn })
+          .where(eq(services.id, origService.id));
+      }
+      if (origProject) {
+        await db.insert(projects).values(origProject).onConflictDoNothing();
+      }
+    }
   });
 });

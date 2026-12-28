@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { db } from "@/db";
 import {
@@ -1286,9 +1286,13 @@ async function queryPublicGalleryItems(
 ): Promise<PublicGalleryItemDTO[]> {
   if (!process.env.DATABASE_URL) return [];
 
+  const visibilityCondition = and(
+    eq(galleryItems.publicationStatus, "published"),
+    or(isNull(galleryItems.projectId), eq(projects.publicationStatus, "published")),
+  );
   const condition = category
-    ? and(eq(galleryItems.publicationStatus, "published"), eq(galleryItems.category, category))
-    : eq(galleryItems.publicationStatus, "published");
+    ? and(visibilityCondition, eq(galleryItems.category, category))
+    : visibilityCondition;
 
   const rows = await db
     .select({
@@ -1317,6 +1321,7 @@ async function queryPublicGalleryItems(
         isNotNull(mediaAssets.publicUrl),
       ),
     )
+    .leftJoin(projects, eq(galleryItems.projectId, projects.id))
     .where(condition)
     .orderBy(asc(galleryItems.sortOrder));
 
@@ -1345,7 +1350,7 @@ async function queryPublicGalleryItems(
 
 export const getPublicGalleryItems = withPublicCache(
   ["public-gallery"],
-  [PUBLIC_CACHE_TAGS.gallery],
+  [PUBLIC_CACHE_TAGS.gallery, PUBLIC_CACHE_TAGS.projects],
   queryPublicGalleryItems,
 );
 
