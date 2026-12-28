@@ -28,7 +28,13 @@ export default async function AdminTwoFactorPage({
       isAdminMandatory = user.role === "admin";
     }
   } catch (err) {
-    if (err instanceof AuthError && err.code === "UNAUTHENTICATED" && queryMode === "verify") {
+    if (err instanceof AuthError && err.code === "PASSWORD_CHANGE_REQUIRED") {
+      redirect("/admin/change-password");
+    } else if (
+      err instanceof AuthError &&
+      err.code === "UNAUTHENTICATED" &&
+      queryMode === "verify"
+    ) {
       // Better Auth sets a temporary 2FA verification cookie after password sign-in
       mode = "verify";
     } else {

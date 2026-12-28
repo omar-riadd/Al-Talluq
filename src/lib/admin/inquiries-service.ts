@@ -260,10 +260,13 @@ export async function eraseAdminInquiryPdpl(
   }
 
   let deletedAttachment = false;
-  if (row.attachmentMediaId && row.storageKey && row.bucketVisibility) {
+  const isPrivateAttachment =
+    Boolean(row.attachmentMediaId) && Boolean(row.storageKey) && row.bucketVisibility === "private";
+
+  if (isPrivateAttachment && row.storageKey) {
     try {
       await deleteObj({
-        visibility: row.bucketVisibility as BucketVisibility,
+        visibility: "private",
         storageKey: row.storageKey,
       });
       deletedAttachment = true;
@@ -281,7 +284,7 @@ export async function eraseAdminInquiryPdpl(
   await db.transaction(async (tx) => {
     await tx.delete(inquiries).where(eq(inquiries.id, validId));
 
-    if (row.attachmentMediaId) {
+    if (isPrivateAttachment && row.attachmentMediaId) {
       await tx.delete(mediaAssets).where(eq(mediaAssets.id, row.attachmentMediaId));
       // Scrub earlier audit entries referencing this private CV attachment
       await tx
@@ -317,7 +320,7 @@ export async function eraseAdminInquiryPdpl(
 
 /**
  * Counts archived inquiries whose `archived_at` is at least 12 months old and
- * still have an attached CV file — used to show an explicit confirmation count.
+ * still have an attached private CV file — used to show an explicit confirmation count.
  */
 export async function countExpiredArchivedCvs(options?: {
   now?: Date;
@@ -329,6 +332,13 @@ export async function countExpiredArchivedCvs(options?: {
   const rows = await db
     .select({ id: inquiries.id })
     .from(inquiries)
+    .innerJoin(
+      mediaAssets,
+      and(
+        eq(inquiries.attachmentMediaId, mediaAssets.id),
+        eq(mediaAssets.bucketVisibility, "private"),
+      ),
+    )
     .where(
       and(
         eq(inquiries.status, "archived"),
@@ -367,7 +377,13 @@ export async function purgeExpiredArchivedCvs(options?: {
       bucketVisibility: mediaAssets.bucketVisibility,
     })
     .from(inquiries)
-    .innerJoin(mediaAssets, eq(inquiries.attachmentMediaId, mediaAssets.id))
+    .innerJoin(
+      mediaAssets,
+      and(
+        eq(inquiries.attachmentMediaId, mediaAssets.id),
+        eq(mediaAssets.bucketVisibility, "private"),
+      ),
+    )
     .where(
       and(
         eq(inquiries.status, "archived"),

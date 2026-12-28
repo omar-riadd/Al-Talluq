@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNull, lte, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { newsPosts, siteSettings } from "@/db/schema";
 import { DEFAULT_THEME, resolveThemeId, type ThemeId } from "@/lib/themes";
@@ -74,7 +74,12 @@ export async function getPublicShellSettings(): Promise<PublicShellSettings> {
       db
         .select({ count: sql<number>`count(*)::int` })
         .from(newsPosts)
-        .where(eq(newsPosts.publicationStatus, "published")),
+        .where(
+          and(
+            eq(newsPosts.publicationStatus, "published"),
+            or(isNull(newsPosts.publishedAt), lte(newsPosts.publishedAt, new Date())),
+          ),
+        ),
     ]);
 
     if (!settingsRow) {

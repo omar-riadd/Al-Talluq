@@ -6,7 +6,7 @@ import { db } from "@/db";
 import { account, session, twoFactor, user } from "@/db/schema/auth";
 import { auditLogs } from "@/db/schema/ops";
 import { CmsNotFoundError } from "@/lib/admin/cms-service";
-import { requireAuth } from "@/lib/auth-guard";
+import { AuthError, requireAuth } from "@/lib/auth-guard";
 
 export class UserManagementError extends Error {
   readonly status: 400 | 409;
@@ -175,6 +175,19 @@ export async function updateAdminUser(
   return db.transaction(async (tx) => {
     // Serialize all admin role/status mutations across concurrent transactions
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('admin_last_active_guard'))`);
+
+    // Re-verify the acting admin is still active & admin after acquiring the lock
+    const [freshActor] = await tx
+      .select({ role: user.role, isActive: user.isActive })
+      .from(user)
+      .where(eq(user.id, actor.id))
+      .limit(1);
+    if (!freshActor || !freshActor.isActive) {
+      throw new AuthError(401, "ACCOUNT_INACTIVE", "User account is inactive or does not exist.");
+    }
+    if (freshActor.role !== "admin") {
+      throw new AuthError(403, "FORBIDDEN_ROLE", "Insufficient permissions for this action.");
+    }
 
     const [target] = await tx
       .select({

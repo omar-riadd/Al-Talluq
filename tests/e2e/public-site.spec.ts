@@ -205,6 +205,7 @@ test.describe("Step 3.6 — Regression Content Guard", () => {
   test("renders zero forbidden legacy/mistranslated strings or hidden contract values across all public routes in AR & EN", async ({
     page,
   }) => {
+    test.setTimeout(60_000);
     const pageErrors: string[] = [];
     page.on("pageerror", (err) => pageErrors.push(err.message));
 

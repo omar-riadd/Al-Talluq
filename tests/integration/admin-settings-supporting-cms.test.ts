@@ -50,6 +50,7 @@ import {
   getPublicPublishedSlugs,
   getPublicSiteSettings,
 } from "@/lib/queries/public";
+import { getPublicShellSettings } from "@/lib/queries/shell";
 import { deleteStorageObject, putStorageObject } from "@/lib/storage/r2";
 import {
   kpiOverridesSchema,
@@ -545,6 +546,17 @@ describe.skipIf(!hasDatabase)("Step 4.4 — Settings, Theme Switcher & Supportin
 
     const slugs = await getPublicPublishedSlugs();
     expect(slugs.news).not.toContain(futureSlug);
+
+    // Even if showNewsSection flag is enabled, future-only news MUST NOT activate public News nav
+    await db.update(siteSettings).set({ showNewsSection: true }).where(eq(siteSettings.id, 1));
+    const shellNow = await getPublicShellSettings();
+    if (nowList.length === 0) {
+      expect(shellNow.showNewsSection).toBe(false);
+    }
+    await db
+      .update(siteSettings)
+      .set({ showNewsSection: originalSettings.showNewsSection })
+      .where(eq(siteSettings.id, 1));
 
     // At futureDate + 1 minute: MUST become visible without any DB mutation
     const afterSchedule = new Date(futureDate.getTime() + 60_000);

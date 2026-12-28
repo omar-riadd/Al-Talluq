@@ -268,6 +268,8 @@ export async function createNewsPostAction(
     const row = await createAdminNewsPost(input);
     revalidatePath("/admin/news");
     revalidatePath("/admin");
+    revalidatePath("/ar", "layout");
+    revalidatePath("/en", "layout");
     return { ok: true, data: { id: row.id } };
   } catch (err) {
     return mapSupportingCmsError(err);
@@ -282,6 +284,8 @@ export async function updateNewsPostAction(
     const row = await updateAdminNewsPost(id, input);
     revalidatePath("/admin/news");
     revalidatePath("/admin");
+    revalidatePath("/ar", "layout");
+    revalidatePath("/en", "layout");
     return { ok: true, data: { id: row.id } };
   } catch (err) {
     return mapSupportingCmsError(err);
@@ -295,6 +299,8 @@ export async function deleteNewsPostAction(
     const res = await deleteAdminNewsPost(id);
     revalidatePath("/admin/news");
     revalidatePath("/admin");
+    revalidatePath("/ar", "layout");
+    revalidatePath("/en", "layout");
     return { ok: true, data: res };
   } catch (err) {
     return mapSupportingCmsError(err);
