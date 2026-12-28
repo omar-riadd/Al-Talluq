@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
@@ -45,6 +46,24 @@ export const auth = betterAuth({
     expiresIn: 60 * 60 * 24 * 7, // 7 days
     updateAge: 60 * 60 * 24, // refresh every 24 hours
   },
+  databaseHooks: {
+    session: {
+      create: {
+        before: async (sessionData) => {
+          const rows = await db
+            .select({ isActive: authSchema.user.isActive })
+            .from(authSchema.user)
+            .where(eq(authSchema.user.id, sessionData.userId))
+            .limit(1);
+
+          if (!rows[0] || !rows[0].isActive) {
+            return false;
+          }
+          return { data: sessionData };
+        },
+      },
+    },
+  },
   rateLimit: {
     enabled: true,
     storage: "database",
@@ -56,6 +75,14 @@ export const auth = betterAuth({
         window: 60 * 15,
         max: 10,
       },
+      "/two-factor/verify-totp": {
+        window: 60 * 15,
+        max: 5,
+      },
+      "/two-factor/verify-backup-code": {
+        window: 60 * 15,
+        max: 5,
+      },
       "/two-factor/*": {
         window: 60 * 15,
         max: 10,
@@ -65,6 +92,9 @@ export const auth = betterAuth({
   plugins: [
     twoFactor({
       issuer: "Al-Ta'lluq Golden",
+      backupCodeOptions: {
+        storeBackupCodes: "encrypted",
+      },
     }),
     nextCookies(),
   ],

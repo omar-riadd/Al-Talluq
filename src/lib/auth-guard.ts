@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { headers as nextHeaders } from "next/headers";
 import { db } from "@/db";
-import { user } from "@/db/schema/auth";
+import { session, user } from "@/db/schema/auth";
 import { auth } from "@/lib/auth";
 
 export type UserRole = "admin" | "editor";
@@ -42,6 +42,11 @@ export interface RequireAuthOptions {
   headers?: Headers;
 }
 
+/** Immediately invalidates all active sessions for a user in PostgreSQL. */
+export async function revokeUserSessions(userId: string): Promise<void> {
+  await db.delete(session).where(eq(session.userId, userId));
+}
+
 export async function requireAuth(options: RequireAuthOptions = {}): Promise<AuthenticatedUser> {
   const reqHeaders = options.headers ?? (await nextHeaders());
   const sessionResult = await auth.api.getSession({ headers: reqHeaders });
@@ -66,6 +71,7 @@ export async function requireAuth(options: RequireAuthOptions = {}): Promise<Aut
   const dbUser = rows[0];
 
   if (!dbUser || !dbUser.isActive) {
+    await revokeUserSessions(sessionResult.user.id);
     throw new AuthError(401, "ACCOUNT_INACTIVE", "User account is inactive or does not exist.");
   }
 

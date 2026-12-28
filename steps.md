@@ -166,7 +166,7 @@
 
 ## Milestone 4 — Admin Panel (`/admin`), RBAC + 2FA & R2/`sharp` Pipeline
 
-- [ ] **Step 4.1 — `shadcn/ui` Setup, `/admin` Auth + Mandatory 2FA & Dashboard**
+- [x] **Step 4.1 — `shadcn/ui` Setup, `/admin` Auth + Mandatory 2FA & Dashboard** (done: 2026-12-29)
   - **Goal:** Build the confirmed `/admin` shell with Better Auth + TOTP 2FA and placeholder visibility.
   - **Actions:**
     - Initialize `shadcn/ui` for `/admin` components (tables, forms, dialogs, badges, tabs, toasts).

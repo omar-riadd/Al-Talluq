@@ -97,7 +97,7 @@ test.describe("Step 3.6 — Public Bilingual E2E Suite", () => {
     page,
   }) => {
     for (const locale of LOCALES) {
-      await page.goto(`/${locale}`);
+      await page.goto(`/${locale}`, { waitUntil: "networkidle" });
       const firstQuickViewBtn = page.locator('[data-testid^="quick-view-"]').first();
       await expect(firstQuickViewBtn).toBeVisible();
 
