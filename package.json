@@ -19,9 +19,11 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "seed:admin": "node --env-file-if-exists=.env.local src/db/seed-admin.ts"
   },
   "dependencies": {
+    "better-auth": "^1.7.32",
     "drizzle-orm": "^0.45.4",
     "next": "^16.5.3",
     "pg": "^8.23.1",

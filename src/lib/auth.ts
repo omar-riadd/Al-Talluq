@@ -1,0 +1,73 @@
+import { betterAuth } from "better-auth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { nextCookies } from "better-auth/next-js";
+import { twoFactor } from "better-auth/plugins/two-factor";
+import { db } from "@/db";
+import * as authSchema from "@/db/schema/auth";
+
+export const auth = betterAuth({
+  appName: "Al-Ta'lluq Golden Admin",
+  baseURL: process.env.BETTER_AUTH_URL ?? "http://localhost:3000",
+  secret: process.env.BETTER_AUTH_SECRET,
+  database: drizzleAdapter(db, {
+    provider: "pg",
+    schema: {
+      user: authSchema.user,
+      session: authSchema.session,
+      account: authSchema.account,
+      verification: authSchema.verification,
+      twoFactor: authSchema.twoFactor,
+      rateLimit: authSchema.rateLimit,
+    },
+  }),
+  emailAndPassword: {
+    enabled: true,
+    disableSignUp: true,
+    minPasswordLength: 10,
+  },
+  user: {
+    additionalFields: {
+      role: {
+        type: "string",
+        required: false,
+        defaultValue: "editor",
+        input: false,
+      },
+      isActive: {
+        type: "boolean",
+        required: false,
+        defaultValue: true,
+        input: false,
+      },
+    },
+  },
+  session: {
+    expiresIn: 60 * 60 * 24 * 7, // 7 days
+    updateAge: 60 * 60 * 24, // refresh every 24 hours
+  },
+  rateLimit: {
+    enabled: true,
+    storage: "database",
+    modelName: "rateLimit",
+    window: 60,
+    max: 60,
+    customRules: {
+      "/sign-in/email": {
+        window: 60 * 15,
+        max: 10,
+      },
+      "/two-factor/*": {
+        window: 60 * 15,
+        max: 10,
+      },
+    },
+  },
+  plugins: [
+    twoFactor({
+      issuer: "Al-Ta'lluq Golden",
+    }),
+    nextCookies(),
+  ],
+});
+
+export type AuthInstance = typeof auth;

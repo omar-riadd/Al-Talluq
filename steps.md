@@ -44,7 +44,7 @@
     - Add `.github/workflows/ci.yml` running `pnpm typecheck`, `pnpm lint`, `pnpm test`, Playwright E2E (with a PostgreSQL service container), and `pnpm build` on push and PR.
   - **Verify:** `pnpm test` and `pnpm test:e2e` pass locally; YAML syntax in `.github/workflows/ci.yml` is valid.
 
-- [x] **Step 1.4 — PostgreSQL + Drizzle ORM Schema & Initial Migration** (done: 2026-12-28)
+- [x] **Step 1.4 — PostgreSQL + Drizzle ORM Schema & Initial Migration** (done: 2026-12-28, commit: `6ce82f4`)
   - **Goal:** Implement the exact relational schema in `plan.md` §4 with Drizzle ORM + Drizzle Kit.
   - **Actions:**
     - Configure `src/db/index.ts` (pooled connection for runtime, direct `DATABASE_URL_DIRECT` for `drizzle-kit migrate`) and `drizzle.config.ts`.
@@ -56,7 +56,7 @@
     - Create all 11 indexes from `plan.md` §4F and generate the initial Drizzle SQL migration.
   - **Verify:** `pnpm drizzle-kit migrate` runs cleanly on a fresh database; `psql` confirms all tables, CHECK constraints, and indexes exist.
 
-- [ ] **Step 1.5 — Better Auth + Mandatory Admin 2FA + Server-Side RBAC**
+- [x] **Step 1.5 — Better Auth + Mandatory Admin 2FA + Server-Side RBAC** (done: 2026-12-28)
   - **Goal:** Lock down authentication and authorization per `tech-stack.md` and `plan.md` §6–§7.
   - **Actions:**
     - Configure Better Auth (`src/lib/auth.ts`) with Drizzle adapter, `emailAndPassword` (`disableSignUp: true`), `twoFactor` plugin, `rateLimit` (`storage: "database"` with stricter `customRules` on `/sign-in/email` and `/two-factor/*`), and `role` (`'admin' | 'editor'`) + `isActive` user fields.

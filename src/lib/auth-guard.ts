@@ -1,0 +1,99 @@
+import { eq } from "drizzle-orm";
+import { headers as nextHeaders } from "next/headers";
+import { db } from "@/db";
+import { user } from "@/db/schema/auth";
+import { auth } from "@/lib/auth";
+
+export type UserRole = "admin" | "editor";
+
+export type AuthErrorCode =
+  "UNAUTHENTICATED" | "ACCOUNT_INACTIVE" | "FORBIDDEN_ROLE" | "TWO_FACTOR_REQUIRED";
+
+export class AuthError extends Error {
+  readonly status: 401 | 403;
+  readonly code: AuthErrorCode;
+
+  constructor(status: 401 | 403, code: AuthErrorCode, message: string) {
+    super(message);
+    this.name = "AuthError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export interface AuthenticatedUser {
+  id: string;
+  email: string;
+  name: string;
+  role: UserRole;
+  isActive: boolean;
+  twoFactorEnabled: boolean;
+}
+
+export interface RequireAuthOptions {
+  /** Allowed roles. If omitted, any active authenticated staff user ('admin' | 'editor') is allowed. */
+  roles?: readonly UserRole[];
+  /**
+   * Enforce TOTP 2FA for `admin` accounts.
+   * Defaults to `true` for defense-in-depth; set to `false` only on the 2FA enrollment flow itself.
+   */
+  require2FA?: boolean;
+  /** Optional explicit request headers (used in Route Handlers and tests). */
+  headers?: Headers;
+}
+
+export async function requireAuth(options: RequireAuthOptions = {}): Promise<AuthenticatedUser> {
+  const reqHeaders = options.headers ?? (await nextHeaders());
+  const sessionResult = await auth.api.getSession({ headers: reqHeaders });
+
+  if (!sessionResult?.user?.id) {
+    throw new AuthError(401, "UNAUTHENTICATED", "Authentication required.");
+  }
+
+  const rows = await db
+    .select({
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+      isActive: user.isActive,
+      twoFactorEnabled: user.twoFactorEnabled,
+    })
+    .from(user)
+    .where(eq(user.id, sessionResult.user.id))
+    .limit(1);
+
+  const dbUser = rows[0];
+
+  if (!dbUser || !dbUser.isActive) {
+    throw new AuthError(401, "ACCOUNT_INACTIVE", "User account is inactive or does not exist.");
+  }
+
+  if (dbUser.role !== "admin" && dbUser.role !== "editor") {
+    throw new AuthError(403, "FORBIDDEN_ROLE", "Invalid user role.");
+  }
+
+  const verifiedRole: UserRole = dbUser.role;
+
+  if (options.roles && !options.roles.includes(verifiedRole)) {
+    throw new AuthError(403, "FORBIDDEN_ROLE", "Insufficient permissions for this action.");
+  }
+
+  const enforce2FA = options.require2FA ?? true;
+  if (enforce2FA && verifiedRole === "admin" && !dbUser.twoFactorEnabled) {
+    throw new AuthError(
+      403,
+      "TWO_FACTOR_REQUIRED",
+      "Two-factor authentication must be enabled for admin accounts.",
+    );
+  }
+
+  return {
+    id: dbUser.id,
+    email: dbUser.email,
+    name: dbUser.name,
+    role: verifiedRole,
+    isActive: dbUser.isActive,
+    twoFactorEnabled: dbUser.twoFactorEnabled,
+  };
+}
