@@ -204,5 +204,60 @@
     "galleryTitle": "Project Photo Gallery",
     "galleryEmpty": "Verified site photography for this project will be published via the admin panel.",
     "inquireSimilar": "Request a Quote for a Similar Project"
+  },
+  "credentials": {
+    "eyebrow": "Clients & Credentials",
+    "title": "Government Entities, Awards & Official Credentials",
+    "subtitle": "Verified institutional standing with Omani ministries, municipalities, and public authorities.",
+    "crBadgeTitle": "Verified Commercial Registration",
+    "downloadProfilePdf": "Download Sanitized Company Profile (PDF)",
+    "clientsTitle": "Government & Institutional Clients Served",
+    "awardsTitle": "Awards, Certifications & Official Classifications",
+    "sectorGovernment": "Government",
+    "sectorSemiGovernment": "Semi-Government",
+    "sectorPrivate": "Private Sector",
+    "awardCategoryAward": "Award",
+    "awardCategoryCertification": "Certification",
+    "awardCategoryClassification": "Classification",
+    "awardCategoryAppreciation": "Appreciation"
+  },
+  "gallery": {
+    "eyebrow": "Photo Gallery",
+    "title": "Project & Field Photography",
+    "subtitle": "Curated verified photography across general construction, civil infrastructure, and landscaping sites.",
+    "allCategories": "All",
+    "categories": {
+      "construction": "Construction",
+      "landscaping": "Landscaping",
+      "supplies": "Supplies",
+      "infrastructure": "Infrastructure",
+      "fleet": "Fleet",
+      "general": "General"
+    }
+  },
+  "news": {
+    "eyebrow": "News & Updates",
+    "title": "Company Announcements & New Awards",
+    "subtitle": "Official company updates and newly awarded public and institutional contracts.",
+    "backToNews": "Back to All News",
+    "readMore": "Read full announcement"
+  },
+  "privacy": {
+    "eyebrow": "Privacy & Compliance",
+    "title": "Privacy Policy (Oman PDPL)",
+    "subtitle": "Transparent disclosure of how inquiry and career data is processed, retained, and protected under Oman PDPL.",
+    "versionLabel": "Policy Version",
+    "erasureContactTitle": "Data Access & Erasure Requests",
+    "erasureContactBody": "You may request access to or permanent erasure of your inquiry or CV data at any time by contacting our office:"
+  },
+  "contact": {
+    "eyebrow": "Contact Us",
+    "title": "Get in Touch with Al-Ta'lluq Golden",
+    "subtitle": "Our Salalah team is ready for tender RFQs, vendor registration, and career applications.",
+    "hqTitle": "Headquarters — Salalah",
+    "openMap": "Open Location on Google Maps",
+    "formTitle": "Submit an Online Inquiry",
+    "contactMethodRequired": "Please provide either a phone number or an email address.",
+    "previewSubmitted": "All fields passed validation. Live API submission & Resend notifications will be wired in Step 5.1."
   }
 }

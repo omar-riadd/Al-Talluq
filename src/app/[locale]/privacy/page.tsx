@@ -1,0 +1,99 @@
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import type { AppLocale } from "@/i18n/routing";
+import { BidiLtr } from "@/lib/format";
+import { getPublicContentBlockByKey, getPublicSiteSettings } from "@/lib/queries/public";
+import { PDPL_CONSENT_VERSION } from "@/lib/validation/inquiry";
+
+export default async function PrivacyPolicyPage({
+  params,
+}: Readonly<{
+  params: Promise<{ locale: string }>;
+}>) {
+  const { locale: rawLocale } = await params;
+  const locale: AppLocale = rawLocale === "en" ? "en" : "ar";
+  setRequestLocale(locale);
+
+  const [tPrivacy, tCommon, policyBlock, settings] = await Promise.all([
+    getTranslations("privacy"),
+    getTranslations("common"),
+    getPublicContentBlockByKey("privacy_policy"),
+    getPublicSiteSettings(),
+  ]);
+
+  const title = policyBlock
+    ? locale === "ar"
+      ? policyBlock.titleAr
+      : policyBlock.titleEn
+    : tPrivacy("title");
+  const body = policyBlock ? (locale === "ar" ? policyBlock.bodyAr : policyBlock.bodyEn) : "";
+  const telHref = `tel:${settings.phone.replace(/\s+/g, "")}`;
+
+  return (
+    <main>
+      <section className="border-b border-line bg-brand py-16 text-on-brand md:py-20">
+        <div className="theme-container space-y-4">
+          <p className="text-xs font-bold uppercase tracking-wider text-accent">
+            {tPrivacy("eyebrow")}
+          </p>
+          <h1 className="max-w-3xl font-display text-3xl font-bold leading-tight md:text-5xl">
+            {title}
+          </h1>
+          <p className="max-w-2xl text-base text-on-brand/85">{tPrivacy("subtitle")}</p>
+          <p className="text-xs text-on-brand/75">
+            {tPrivacy("versionLabel")}: <BidiLtr>{PDPL_CONSENT_VERSION}</BidiLtr>
+          </p>
+        </div>
+      </section>
+
+      <section className="bg-paper py-12 md:py-16">
+        <div className="theme-container max-w-4xl space-y-10">
+          {body ? (
+            <div
+              className="whitespace-pre-line border border-line bg-surface p-6 text-base leading-relaxed text-ink-muted md:p-10"
+              style={{ borderRadius: "var(--theme-radius)" }}
+            >
+              {body}
+            </div>
+          ) : null}
+
+          <div
+            className="border-s-4 border-accent bg-surface p-6"
+            style={{ borderRadius: "var(--theme-radius)" }}
+          >
+            <h2 className="font-display text-xl font-bold text-ink">
+              {tPrivacy("erasureContactTitle")}
+            </h2>
+            <p className="mt-2 text-sm text-ink-muted">{tPrivacy("erasureContactBody")}</p>
+            <dl className="mt-4 space-y-2 text-sm">
+              <div>
+                <dt className="inline font-semibold text-ink">{tCommon("phoneLabel")}: </dt>
+                <dd className="inline text-ink-muted">
+                  <a
+                    href={telHref}
+                    className="underline-offset-4 hover:text-accent hover:underline"
+                  >
+                    <BidiLtr>{settings.phone}</BidiLtr>
+                  </a>
+                </dd>
+              </div>
+              {settings.email ? (
+                <div>
+                  <dt className="inline font-semibold text-ink">{tCommon("emailLabel")}: </dt>
+                  <dd className="inline text-ink-muted">
+                    <BidiLtr>{settings.email}</BidiLtr>
+                  </dd>
+                </div>
+              ) : null}
+              <div>
+                <dt className="inline font-semibold text-ink">{tCommon("addressLabel")}: </dt>
+                <dd className="inline text-ink-muted">
+                  {locale === "ar" ? settings.addressAr : settings.addressEn}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}

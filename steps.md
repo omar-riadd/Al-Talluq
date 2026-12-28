@@ -142,7 +142,7 @@
     - Implement `/projects/[slug]` detail page with verified metadata, client/service badges, and public photo gallery.
   - **Verify:** Filtering, Arabic search normalization (`الابداع`/`الإبداع`), view toggle, and detail pages work in both locales; unpublished slugs return `404`.
 
-- [ ] **Step 3.5 — Credentials & Awards, Gallery, News, Privacy Policy & Contact Shell**
+- [x] **Step 3.5 — Credentials & Awards, Gallery, News, Privacy Policy & Contact Shell** (done: 2026-12-28)
   - **Goal:** Complete all remaining public routes.
   - **Actions:**
     - `/credentials`: Directory of government/client entities (`client_entities`), Awards/Certifications/Classifications (`awards`), C.R. `1066362` verification badge, and optional sanitized Company Profile PDF download button (only shown when `profile_pdf_media_id` is set and public).
