@@ -12,20 +12,33 @@ interface TreeNode {
 }
 
 function buildOrgTree(nodes: PublicOrgNodeDTO[]): TreeNode[] {
+  const visibleIds = new Set(nodes.map((n) => n.id));
   const byParent = new Map<string | null, PublicOrgNodeDTO[]>();
+
   for (const item of nodes) {
-    const list = byParent.get(item.parentId) ?? [];
+    const effectiveParentId =
+      item.parentId && visibleIds.has(item.parentId) && item.parentId !== item.id
+        ? item.parentId
+        : null;
+    const list = byParent.get(effectiveParentId) ?? [];
     list.push(item);
-    byParent.set(item.parentId, list);
+    byParent.set(effectiveParentId, list);
   }
 
+  const visited = new Set<string>();
   const buildBranch = (parentId: string | null, depth: number): TreeNode[] => {
     if (depth > 8) return [];
     const items = byParent.get(parentId) ?? [];
-    return items.map((node) => ({
-      node,
-      children: buildBranch(node.id, depth + 1),
-    }));
+    const result: TreeNode[] = [];
+    for (const node of items) {
+      if (visited.has(node.id)) continue;
+      visited.add(node.id);
+      result.push({
+        node,
+        children: buildBranch(node.id, depth + 1),
+      });
+    }
+    return result;
   };
 
   return buildBranch(null, 0);

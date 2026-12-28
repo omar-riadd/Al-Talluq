@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { db } from "@/db";
 import {
@@ -461,6 +461,31 @@ async function queryPublicSiteSettings(): Promise<PublicSiteSettingsDTO> {
     row.profilePdfMediaId,
   ]);
 
+  function sanitizeHttpsUrl(value: string | null | undefined): string | null {
+    if (!value) return null;
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== "https:" || !parsed.hostname) return null;
+      return parsed.toString();
+    } catch {
+      return null;
+    }
+  }
+
+  function sanitizeSocialLinks(raw: SocialLinks | null | undefined): SocialLinks {
+    if (!raw || typeof raw !== "object") return {};
+    const result: SocialLinks = {};
+    const instagram = sanitizeHttpsUrl(raw.instagram);
+    const linkedin = sanitizeHttpsUrl(raw.linkedin);
+    const x = sanitizeHttpsUrl(raw.x);
+    if (instagram) result.instagram = instagram;
+    if (linkedin) result.linkedin = linkedin;
+    if (x) result.x = x;
+    return result;
+  }
+
   return {
     activeTheme: resolveThemeId(row.activeTheme),
     companyNameAr: row.companyNameAr,
@@ -478,10 +503,10 @@ async function queryPublicSiteSettings(): Promise<PublicSiteSettingsDTO> {
     email: row.email,
     workingHoursAr: row.workingHoursAr,
     workingHoursEn: row.workingHoursEn,
-    googleMapsUrl: row.googleMapsUrl,
+    googleMapsUrl: sanitizeHttpsUrl(row.googleMapsUrl),
     mapLat: row.mapLat,
     mapLng: row.mapLng,
-    socialLinks: row.socialLinks ?? {},
+    socialLinks: sanitizeSocialLinks(row.socialLinks),
     numeralStyle: normalizeNumeralStyle(row.numeralStyle),
     heroTitleAr: row.heroTitleAr,
     heroTitleEn: row.heroTitleEn,
@@ -720,7 +745,7 @@ export const getPublicTimelineMilestones = withPublicCache(
 async function queryPublicOrgNodes(): Promise<PublicOrgNodeDTO[]> {
   if (!process.env.DATABASE_URL) return [];
 
-  return db
+  const rows = await db
     .select({
       id: orgNodes.id,
       parentId: orgNodes.parentId,
@@ -733,6 +758,15 @@ async function queryPublicOrgNodes(): Promise<PublicOrgNodeDTO[]> {
     .from(orgNodes)
     .where(eq(orgNodes.publicationStatus, "published"))
     .orderBy(asc(orgNodes.sortOrder));
+
+  const publishedIds = new Set(rows.map((row) => row.id));
+  return rows.map((row) => ({
+    ...row,
+    parentId:
+      row.parentId && row.parentId !== row.id && publishedIds.has(row.parentId)
+        ? row.parentId
+        : null,
+  }));
 }
 
 export const getPublicOrgNodes = withPublicCache(
@@ -1387,10 +1421,20 @@ export const getPublicEquipmentFleet = withPublicCache(
   queryPublicEquipmentFleet,
 );
 
-async function queryPublicNewsPosts(limit?: number): Promise<PublicNewsPostDTO[]> {
+export function isNewsPostLive(
+  post: Pick<PublicNewsPostDTO, "publishedAt">,
+  now: Date = new Date(),
+): boolean {
+  if (!post.publishedAt) return true;
+  const ts = Date.parse(post.publishedAt);
+  if (Number.isNaN(ts)) return false;
+  return ts <= now.getTime();
+}
+
+async function queryAllPublishedNewsPosts(): Promise<PublicNewsPostDTO[]> {
   if (!process.env.DATABASE_URL) return [];
 
-  const baseQuery = db
+  const rows = await db
     .select({
       id: newsPosts.id,
       slug: newsPosts.slug,
@@ -1407,7 +1451,6 @@ async function queryPublicNewsPosts(limit?: number): Promise<PublicNewsPostDTO[]
     .where(eq(newsPosts.publicationStatus, "published"))
     .orderBy(desc(newsPosts.publishedAt), desc(newsPosts.createdAt));
 
-  const rows = typeof limit === "number" ? await baseQuery.limit(limit) : await baseQuery;
   const mediaMap = await fetchPublicMediaMap(rows.map((r) => r.coverMediaId));
 
   return rows.map((row) => ({
@@ -1424,11 +1467,25 @@ async function queryPublicNewsPosts(limit?: number): Promise<PublicNewsPostDTO[]
   }));
 }
 
-export const getPublicNewsPosts = withPublicCache(
+const getCachedPublicNewsPosts = withPublicCache(
   ["public-news"],
   [PUBLIC_CACHE_TAGS.news],
-  queryPublicNewsPosts,
+  queryAllPublishedNewsPosts,
 );
+
+/**
+ * Returns published news posts whose `publishedAt` is at or before `now`.
+ * Time-gating runs AFTER the Next.js cache layer so future-scheduled posts
+ * never leak early and become visible on time without waiting for cache expiry.
+ */
+export async function getPublicNewsPosts(
+  limit?: number,
+  now: Date = new Date(),
+): Promise<PublicNewsPostDTO[]> {
+  const allPublished = await getCachedPublicNewsPosts();
+  const live = allPublished.filter((post) => isNewsPostLive(post, now));
+  return typeof limit === "number" ? live.slice(0, limit) : live;
+}
 
 async function queryPublicNewsPostBySlug(slug: string): Promise<PublicNewsPostDTO | null> {
   if (!process.env.DATABASE_URL) return null;
@@ -1469,11 +1526,20 @@ async function queryPublicNewsPostBySlug(slug: string): Promise<PublicNewsPostDT
   };
 }
 
-export const getPublicNewsPostBySlug = withPublicCache(
+const getCachedPublicNewsPostBySlug = withPublicCache(
   ["public-news-by-slug"],
   [PUBLIC_CACHE_TAGS.news],
   queryPublicNewsPostBySlug,
 );
+
+export async function getPublicNewsPostBySlug(
+  slug: string,
+  now: Date = new Date(),
+): Promise<PublicNewsPostDTO | null> {
+  const post = await getCachedPublicNewsPostBySlug(slug);
+  if (!post || !isNewsPostLive(post, now)) return null;
+  return post;
+}
 
 export async function getPublicPublishedSlugs(): Promise<{
   services: string[];
@@ -1484,6 +1550,7 @@ export async function getPublicPublishedSlugs(): Promise<{
     return { services: [], projects: [], news: [] };
   }
 
+  const now = new Date();
   const [serviceRows, projectRows, newsRows] = await Promise.all([
     db
       .select({ slug: services.slug })
@@ -1496,7 +1563,12 @@ export async function getPublicPublishedSlugs(): Promise<{
     db
       .select({ slug: newsPosts.slug })
       .from(newsPosts)
-      .where(eq(newsPosts.publicationStatus, "published")),
+      .where(
+        and(
+          eq(newsPosts.publicationStatus, "published"),
+          or(isNull(newsPosts.publishedAt), lte(newsPosts.publishedAt, now)),
+        ),
+      ),
   ]);
 
   return {

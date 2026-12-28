@@ -4,6 +4,8 @@ import type { AppLocale } from "@/i18n/routing";
 import { formatDate } from "@/lib/format";
 import { getPublicNewsPosts, getPublicSiteSettings } from "@/lib/queries/public";
 
+export const dynamic = "force-dynamic";
+
 export default async function NewsPage({
   params,
 }: Readonly<{

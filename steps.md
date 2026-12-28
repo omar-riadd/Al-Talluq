@@ -198,7 +198,7 @@
     - Restrict permanent `DELETE` to `admin` role only (`editor` receives `403`).
   - **Verify:** Vitest & manual checks confirm publishing a project updates `/ar/projects` and `/en/projects` immediately via revalidation, incomplete bilingual items cannot be published, and `editor` cannot delete.
 
-- [ ] **Step 4.4 — `/admin` CRUD: Company Details, Site Settings, Theme Switcher & Supporting CMS**
+- [x] **Step 4.4 — `/admin` CRUD: Company Details, Site Settings, Theme Switcher & Supporting CMS** (done: 2026-12-29)
   - **Goal:** Make 100% of site copy, settings, and design selection editable without code.
   - **Actions:**
     - Build `/admin/settings` (**`admin` only**; read-only for `editor`): edit all `site_settings` fields (legal names, contacts, working hours, map URL/coords, social links, hero copy, logo/OG/profile PDF, KPI overrides, numeral style, feature flags, `placeholder_fields` checklist, and **1-click Theme Switcher** `design-1..4`).

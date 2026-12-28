@@ -73,7 +73,7 @@ export function AdminShell({ locale, dict, user, children }: AdminShellProps) {
     { href: "/admin/news", label: dict.nav.news, icon: Newspaper },
     { href: "/admin/media", label: dict.nav.media, icon: ImageIcon },
     { href: "/admin/inquiries", label: dict.nav.inquiries, icon: Inbox },
-    { href: "/admin/settings", label: dict.nav.settings, icon: Settings, adminOnly: true },
+    { href: "/admin/settings", label: dict.nav.settings, icon: Settings },
     { href: "/admin/users", label: dict.nav.users, icon: Users, adminOnly: true },
     { href: "/admin/audit-logs", label: dict.nav.auditLogs, icon: ClipboardList, adminOnly: true },
     { href: "/admin/2fa", label: dict.nav.security2fa, icon: ShieldCheck },
