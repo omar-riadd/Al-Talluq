@@ -175,7 +175,7 @@
     - Build `/admin` Dashboard: live counts (published/draft/private items, new inquiries by tab), **Incomplete Translations** list, and **Placeholders Remaining** tracker (`is_placeholder = true` across all tables + `site_settings.placeholder_fields`) with direct edit links.
   - **Verify:** Unauthenticated `/admin` redirects to `/admin/login`; `admin` must complete TOTP 2FA; Dashboard lists all seeded placeholders accurately.
 
-- [ ] **Step 4.2 — Cloudflare R2 (EU Public + Private) + `sharp` Media Pipeline**
+- [x] **Step 4.2 — Cloudflare R2 (EU Public + Private) + `sharp` Media Pipeline** (done: 2026-12-29)
   - **Goal:** Build secure, Vercel-compatible image & document upload/download handling.
   - **Actions:**
     - Implement `src/lib/storage/r2.ts` supporting two isolated R2 buckets (public EU bucket + private EU bucket; plus local filesystem/mock adapter for automated Vitest/Playwright CI runs when R2 env vars are absent).

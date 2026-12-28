@@ -18,6 +18,7 @@ playwright-report/
 test-results/
 next-env.d.ts
 *.tsbuildinfo
+.local-storage/
 
 # Logs & OS files
 *.log
