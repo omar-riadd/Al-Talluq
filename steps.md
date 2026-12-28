@@ -121,7 +121,7 @@
     - Implement dynamic KPI computation (years since `2000`, published projects, governorates, clients, fleet units) merged with optional `site_settings.kpi_overrides`, tagged for Next.js on-demand revalidation (`revalidateTag`).
   - **Verify:** Vitest tests against test Postgres prove `draft`/`private` items are never returned, hidden OMR values are `null`/omitted in DTOs, and internal fields are absent.
 
-- [ ] **Step 3.2 — Home Page (`/[locale]`)**
+- [x] **Step 3.2 — Home Page (`/[locale]`)** (done: 2026-12-28)
   - **Goal:** Render the dynamic, theme-adaptive landing page.
   - **Actions:**
     - Implement theme-adaptive Hero, Dynamic KPI Strip, Company Intro, Core Services Grid, Featured Projects (interactive status filter + accessible `<dialog>` quick-view modal with Escape/focus return + link to detail page), Government Entities/Clients Strip, Latest News (auto-hidden when empty), and Contact CTA band.
