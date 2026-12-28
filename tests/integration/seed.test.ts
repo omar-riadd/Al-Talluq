@@ -154,7 +154,7 @@ describe.skipIf(!hasDatabase)("Idempotent v2 database seed & unpublishing replac
     expect(pubAwards.every((a) => a.mediaId === null)).toBe(true);
     expect(pubAwards.every((a) => a.category === "classification")).toBe(true);
 
-    // Site settings: v2 address, GPS, VAT, exact printed email [CHECK], founding year 2000 [CHECK], hidden fax & fleet
+    // Site settings: v2 address, GPS, VAT, confirmed email & founding year 2000, hidden fax & fleet
     const [settings] = await db.select().from(siteSettings).limit(1);
     expect(settings).toBeDefined();
     expect(settings?.crNumber).toBe("1066362");
@@ -167,8 +167,9 @@ describe.skipIf(!hasDatabase)("Idempotent v2 database seed & unpublishing replac
     expect(settings?.showNewsSection).toBe(false);
     expect(settings?.showRoyalTribute).toBe(false);
     expect(settings?.showAdminNavLink).toBe(false);
-    expect(settings?.placeholderFields).toContain("founded_year");
-    expect(settings?.placeholderFields).toContain("email");
+    expect(settings?.placeholderFields).not.toContain("founded_year");
+    expect(settings?.placeholderFields).not.toContain("email");
+    expect(settings?.placeholderFields).toContain("whatsapp");
 
     // Projects: 30 published + Seeb & Sadah draft + 6 table-only draft, ALL values hidden
     expect(pubProjects).toHaveLength(30);

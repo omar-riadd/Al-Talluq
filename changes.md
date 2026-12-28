@@ -165,8 +165,8 @@ Every award letter / contract retained in `client-v2.pdf` (pp. 51–82) matches 
 
 ## 5. Consolidated `[CHECK]` List for Client Approval
 
-1. **Founding Year (`2000` vs `2009`):** Marketing pages claim `Since 2000` (pp. 1, 7–9, 14–17), while the official MoCIIP CR (p. 84) states Establishment Date `13/04/2009` and MoL (p. 97) states `17` years. Confirm wording (e.g., *"Operating since 2000; CR registered 2009"* or keep `2000`).
-2. **Official Email & Fax:** Confirm whether `altalluqgoldentraed@gmail.com` (`traed` spelling on pp. 100–101) is active and intended for the public site, or whether `ALTALLUGOMAN@GMAIL.COM` (p. 68) or a new custom domain email (`info@altalluq.om`) will be used. Confirm if Fax `23294645` (p. 82) is retired.
+1. **Founding Year (`2000`) — CONFIRMED:** Client confirmed `2000` as written in `client-v2.pdf` (removed from `placeholder_fields`).
+2. **Official Email (`altalluqgoldentraed@gmail.com`) & Fax (hidden) — CONFIRMED:** Client confirmed `altalluqgoldentraed@gmail.com` as the official contact email (removed from `placeholder_fields`); fax remains hidden (`null`).
 3. **Office Address & QR Code:** Confirm `Muscat Business Centre – Mezzanine Floor` (`17.02260° N, 54.09309° E`, pp. 10–11, 100) as primary public office vs `Al Hasila` CR headquarters (pp. 84–88, 93), and confirm Google Maps link inside the QR code.
 4. **Services Structure (6 v2 Lines vs Cleaning/FM & Equipment):** v2 pp. 18–29 lists 6 lines excluding Cleaning/FM and Equipment Rental, even though Esnad classifies Al-Ta'lluq as **Grade `Excellent`** in Cleaning/Services (p. 95) and many contracts are cleaning/manpower. Confirm whether to adopt v2's 6 lines or keep Cleaning/FM as a 7th service.
 5. **Empty Tables in `client-v2.pdf`:**

@@ -76,13 +76,11 @@ export function ProjectsExplorer({
 
   const updateFilter = useCallback(
     <K extends keyof ProjectsInitialFilters>(key: K, value: ProjectsInitialFilters[K]) => {
-      setFilters((prev) => {
-        const next = { ...prev, [key]: value };
-        syncUrl(next);
-        return next;
-      });
+      const next = { ...filters, [key]: value };
+      setFilters(next);
+      syncUrl(next);
     },
-    [syncUrl],
+    [filters, syncUrl],
   );
 
   const resetFilters = useCallback(() => {

@@ -9,8 +9,8 @@
  *   no bank account numbers, no personal Gmails, no designer credits).
  * - ZERO confidential tender unit rates or raw document/certificate scans.
  * - ZERO legacy prototype/PDF mistranslations or placeholder demo strings.
- * - Founding year "2000" and printed email "altalluqgoldentraed@gmail.com" are
- *   kept as printed in client-v2.pdf and flagged [CHECK] in placeholderFields.
+ * - Founding year "2000" and official contact email
+ *   "altalluqgoldentraed@gmail.com" are confirmed per client-v2.pdf.
  */
 
 export const SEED_SITE_SETTINGS = {
@@ -20,8 +20,7 @@ export const SEED_SITE_SETTINGS = {
   companyNameEn: "Al-Ta'lluq Golden Trading & Contracting Est.",
   crNumber: "1066362",
   vatNumber: "OM1100181500",
-  // [CHECK] Stated company founding year in client-v2.pdf (pp. 1, 7–9, 14–17) is 2000;
-  // official MoCIIP CR certificate (p. 84) records establishment date 13/04/2009. Kept as 2000 per decision.
+  // Confirmed by client as 2000 (as written in client-v2.pdf pp. 1, 7–9, 14–17).
   foundedYear: 2000,
   addressAr:
     "بناية مسقط للأعمال – الطابق الميزانين، شارع المركز التجاري، صلالة، محافظة ظفار، سلطنة عُمان",
@@ -33,7 +32,7 @@ export const SEED_SITE_SETTINGS = {
   whatsapp: "[PLACEHOLDER] +968 9224 4228",
   // Fax intentionally hidden per approved client-v2 decision (not listed on v2 Contact pp. 100–101).
   fax: null as string | null,
-  // [CHECK] Kept verbatim as printed on client-v2.pdf pp. 100–101 ("traed" spelling) per decision.
+  // Confirmed by client verbatim as printed on client-v2.pdf pp. 100–101.
   email: "altalluqgoldentraed@gmail.com",
   workingHoursAr: "[PLACEHOLDER] الأحد – الخميس: 08:00 ص – 05:00 م",
   workingHoursEn: "[PLACEHOLDER] Sun – Thu: 08:00 AM – 05:00 PM",
@@ -57,8 +56,6 @@ export const SEED_SITE_SETTINGS = {
   showProjectValues: false,
   showAdminNavLink: false,
   placeholderFields: [
-    "founded_year",
-    "email",
     "whatsapp",
     "working_hours_ar",
     "working_hours_en",
