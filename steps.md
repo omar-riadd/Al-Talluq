@@ -19,7 +19,7 @@
 
 ## Milestone 1 — Foundation, Drizzle Schema, Better Auth & Editable Seed *(Start Now)*
 
-- [x] **Step 1.1 — Local Environment & `pnpm` Setup** (done: 2026-12-28)
+- [x] **Step 1.1 — Local Environment & `pnpm` Setup** (done: 2026-12-28, commit: `5e07fba`)
   - **Goal:** Ensure Node.js 24 LTS, `pnpm`, and local PostgreSQL are ready for development.
   - **Actions:**
     - Check `node -v`, `pnpm -v`, and PostgreSQL service status (`pg_isready`).
@@ -27,7 +27,7 @@
     - Create a local dev database (e.g., `altalluq_dev`) and test database (`altalluq_test`) in PostgreSQL.
   - **Verify:** `node -v` (v24.x), `pnpm -v`, and `psql "$DATABASE_URL" -c "SELECT 1;"` succeed.
 
-- [ ] **Step 1.2 — Next.js 16 + Tailwind v4 + Strict TypeScript Scaffold**
+- [x] **Step 1.2 — Next.js 16 + Tailwind v4 + Strict TypeScript Scaffold** (done: 2026-12-28)
   - **Goal:** Create the single TypeScript application locked in `tech-stack.md`.
   - **Actions:**
     - Initialize Next.js 16 (`>=16.5.2`, App Router), React 19, TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`), Tailwind CSS v4, ESLint, and Prettier using `pnpm`.
