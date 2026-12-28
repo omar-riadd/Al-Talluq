@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
+import { SiteFooter } from "@/components/layout/site-footer";
+import { SiteHeader } from "@/components/layout/site-header";
 import { getLocaleDir, routing } from "@/i18n/routing";
-import { DEFAULT_THEME } from "@/lib/themes";
+import { getPublicShellSettings } from "@/lib/queries/shell";
 import { THEME_FONT_CLASSNAMES } from "@/lib/themes/fonts";
 import "../globals.css";
 
@@ -30,17 +32,31 @@ export default async function LocaleLayout({
   }
 
   setRequestLocale(locale);
-  const messages = await getMessages();
+  const [messages, settings] = await Promise.all([getMessages(), getPublicShellSettings()]);
+  const companyName = locale === "ar" ? settings.companyNameAr : settings.companyNameEn;
 
   return (
     <html
       lang={locale}
       dir={getLocaleDir(locale)}
-      data-theme={DEFAULT_THEME}
+      data-theme={settings.activeTheme}
+      data-scroll-behavior="smooth"
       className={THEME_FONT_CLASSNAMES}
     >
-      <body>
-        <NextIntlClientProvider messages={messages}>{children}</NextIntlClientProvider>
+      <body className="flex min-h-screen flex-col">
+        <NextIntlClientProvider messages={messages}>
+          <SiteHeader
+            locale={locale}
+            companyName={companyName}
+            showNews={settings.showNewsSection}
+            showGallery={settings.showGallerySection}
+            showAdminLink={settings.showAdminNavLink}
+          />
+          <div id="main-content" className="flex-1">
+            {children}
+          </div>
+          <SiteFooter locale={locale} settings={settings} />
+        </NextIntlClientProvider>
       </body>
     </html>
   );

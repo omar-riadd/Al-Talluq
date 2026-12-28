@@ -99,7 +99,7 @@
     - Build clean, theme-aware SVG placeholder frames (`[PLACEHOLDER]` badge in non-production preview) for missing company photos/logo.
   - **Verify:** `pnpm typecheck && pnpm build` succeed; toggling `active_theme` between `design-1..4` changes CSS tokens and fonts cleanly without touching queries or route logic.
 
-- [ ] **Step 2.3 — Bilingual Responsive Header, Mobile Drawer & Footer Shell**
+- [x] **Step 2.3 — Bilingual Responsive Header, Mobile Drawer & Footer Shell** (done: 2026-12-28)
   - **Goal:** Build the shared public layout shell with accessible RTL/LTR navigation.
   - **Actions:**
     - Build `src/app/[locale]/layout.tsx` setting `<html lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'} data-theme={settings.activeTheme}>`.
