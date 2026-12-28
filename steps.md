@@ -19,7 +19,7 @@
 
 ## Milestone 1 — Foundation, Drizzle Schema, Better Auth & Editable Seed *(Start Now)*
 
-- [ ] **Step 1.1 — Local Environment & `pnpm` Setup**
+- [x] **Step 1.1 — Local Environment & `pnpm` Setup** (done: 2026-12-28)
   - **Goal:** Ensure Node.js 24 LTS, `pnpm`, and local PostgreSQL are ready for development.
   - **Actions:**
     - Check `node -v`, `pnpm -v`, and PostgreSQL service status (`pg_isready`).
