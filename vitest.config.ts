@@ -9,6 +9,11 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    server: {
+      deps: {
+        inline: ["next-intl"],
+      },
+    },
     include: ["tests/unit/**/*.test.ts", "tests/integration/**/*.test.ts", "src/**/*.test.ts"],
     exclude: ["node_modules", ".next", "tests/e2e/**"],
   },

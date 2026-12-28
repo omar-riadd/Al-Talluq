@@ -1,0 +1,110 @@
+{
+  "common": {
+    "companyName": "Al-Ta'lluq Golden Trad. & Cont. Est.",
+    "skipToContent": "Skip to main content",
+    "loading": "Loading...",
+    "learnMore": "Learn more",
+    "viewAll": "View all",
+    "viewDetails": "View details",
+    "backToHome": "Back to Home",
+    "close": "Close",
+    "menu": "Menu",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "switchLanguage": "العربية",
+    "switchLanguageAria": "Switch to Arabic",
+    "placeholderBadge": "[PLACEHOLDER]",
+    "crLabel": "C.R. No.",
+    "phoneLabel": "Phone",
+    "whatsappLabel": "WhatsApp",
+    "faxLabel": "Fax",
+    "emailLabel": "Email",
+    "addressLabel": "Address",
+    "workingHoursLabel": "Working Hours",
+    "poBoxLabel": "P.O. Box",
+    "postalCodeLabel": "Postal Code"
+  },
+  "nav": {
+    "home": "Home",
+    "about": "About Us",
+    "services": "Services & Fleet",
+    "projects": "Projects",
+    "credentials": "Clients & Credentials",
+    "gallery": "Gallery",
+    "news": "News",
+    "contact": "Contact",
+    "privacy": "Privacy Policy",
+    "admin": "Staff Portal"
+  },
+  "footer": {
+    "quickLinks": "Quick Links",
+    "contactInfo": "Contact Information",
+    "legal": "Privacy & Compliance",
+    "rightsReserved": "All rights reserved.",
+    "salalahOman": "Salalah, Dhofar Governorate, Sultanate of Oman"
+  },
+  "filters": {
+    "searchPlaceholder": "Search by project title, entity, or reference code...",
+    "allServices": "All Services",
+    "allGovernorates": "All Governorates",
+    "allClients": "All Clients",
+    "allYears": "All Years",
+    "allStatuses": "All Statuses",
+    "resetFilters": "Reset filters",
+    "viewGrid": "Card Grid",
+    "viewTable": "Engineering Register",
+    "resultsCount": "{count} projects"
+  },
+  "projectStatus": {
+    "preparation": "Preparation",
+    "ongoing": "Ongoing",
+    "paused": "Paused",
+    "completed": "Completed"
+  },
+  "inquiry": {
+    "tabs": {
+      "quote": "Request a Quote",
+      "vendor": "Vendor Registration",
+      "career": "Careers",
+      "general": "General Inquiry"
+    },
+    "labels": {
+      "fullName": "Full Name",
+      "companyName": "Organization / Company",
+      "phone": "Phone Number",
+      "email": "Email Address",
+      "service": "Service of Interest",
+      "subject": "Subject / Specialty / Target Role",
+      "message": "Inquiry Details",
+      "cvUpload": "Attach CV (PDF only, max 4 MB)",
+      "cvHint": "Only a single PDF file up to 4 MB is accepted.",
+      "submit": "Submit Inquiry",
+      "submitting": "Submitting..."
+    },
+    "pdplConsent": "I explicitly consent to the processing and storage of my personal data on EU cloud infrastructure to handle my inquiry in accordance with the Oman Personal Data Protection Law (PDPL) and the",
+    "pdplPrivacyLink": "Privacy Policy",
+    "successTitle": "Inquiry Received",
+    "successMessage": "Thank you for contacting Al-Ta'lluq Golden Trad. & Cont. Est. Our team will review your submission and respond promptly."
+  },
+  "errors": {
+    "required": "This field is required.",
+    "invalidEmail": "Please enter a valid email address.",
+    "invalidPhone": "Please enter a valid phone number.",
+    "fileTooLarge": "File exceeds the maximum allowed size of 4 MB.",
+    "invalidFileType": "Unsupported file type. Please attach a valid PDF document.",
+    "consentRequired": "You must accept the Privacy Policy and data processing notice before submitting.",
+    "rateLimited": "Too many requests. Please wait a few minutes and try again.",
+    "turnstileFailed": "Security verification failed. Please try again.",
+    "genericError": "An unexpected error occurred. Please try again.",
+    "notFoundTitle": "Page Not Found",
+    "notFoundDescription": "Sorry, the page you are looking for is unavailable or has been moved."
+  },
+  "emptyStates": {
+    "noProjects": "No projects match the selected filters.",
+    "noServices": "No services are currently published.",
+    "noNews": "No news announcements are currently published.",
+    "noGallery": "No gallery photos are currently published.",
+    "noAwards": "No awards or certifications are currently published.",
+    "noFleet": "No equipment fleet entries are currently published."
+  }
+}

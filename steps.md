@@ -81,7 +81,7 @@
 
 ## Milestone 2 — Separated Theme Layer (`design-1..4`) & Bilingual RTL/LTR Shell
 
-- [ ] **Step 2.1 — `next-intl` Bilingual Routing, Bidi Helpers & Arabic Search Normalization**
+- [x] **Step 2.1 — `next-intl` Bilingual Routing, Bidi Helpers & Arabic Search Normalization** (done: 2026-12-28)
   - **Goal:** Establish rock-solid `/ar` (default RTL) and `/en` (LTR) routing and formatting utilities.
   - **Actions:**
     - Configure `next-intl` with `locales: ['ar', 'en']`, `defaultLocale: 'ar'`, `localePrefix: 'always'`, redirecting `/` → `/ar`, and **explicitly excluding `/admin`, `/api`, `/_next`, and static files** from locale routing.
