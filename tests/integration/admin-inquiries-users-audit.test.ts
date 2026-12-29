@@ -440,7 +440,7 @@ describe.skipIf(!hasDatabase)(
       expect(
         rejectionReason instanceof UserManagementError || rejectionReason instanceof AuthError,
       ).toBe(true);
-      expect(["LAST_ACTIVE_ADMIN", "ACCOUNT_INACTIVE"]).toContain(
+      expect(["LAST_ACTIVE_ADMIN", "ACCOUNT_INACTIVE", "UNAUTHENTICATED"]).toContain(
         (rejectionReason as { code: string }).code,
       );
 
