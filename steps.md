@@ -265,38 +265,38 @@
     - Clear `is_placeholder = false` on all finalized published records and delete/keep `draft` any unapproved items.
   - **Verify:** `/admin` Dashboard reports `0` placeholders remaining and `0` incomplete published translations; `pnpm test:release-gate` passes 100% green.
 
-- [ ] **Step 6.3 — Staging Deployment & Full Bilingual UAT**
-  - **Goal:** Obtain client approval on Vercel staging (`fra1` + Neon `aws-eu-central-1` + EU R2).
+- [ ] **Step 6.3 — Staging / Pre-Launch Preview & Full Bilingual UAT**
+  - **Goal:** Obtain client approval on a live HTTPS preview served from the client's Windows PC (via Cloudflare Tunnel, `ALLOW_INDEXING=false` during UAT) with real Cloudflare R2 EU, Turnstile, and Resend configured.
   - **Actions:**
-    - Deploy to Vercel Preview/Staging with production-like env vars (Resend staging recipient, Turnstile test/staging keys).
+    - Provision Cloudflare DNS for `al-talluq.com` (Namecheap nameservers → Cloudflare Free), Cloudflare R2 EU buckets (public `media.al-talluq.com`, private, backup), Turnstile keys, and Resend domain verification.
+    - Configure the client's Windows PC via AnyDesk per [`docs/windows-deployment.md`](docs/windows-deployment.md) with `ALLOW_INDEXING=false` during UAT and re-upload the 12 curated v2 photos into real R2 EU via `/admin/media`.
     - Walk client through every route in Arabic (RTL) and English (LTR) on mobile and desktop, plus `/admin` workflows.
-  - **Verify:** Client signs off on staging in both Arabic and English; zero open P0/P1 defects.
+  - **Verify:** Client signs off on preview in both Arabic and English; zero open P0/P1 defects.
 
 ---
 
-## Milestone 7 — Cost Sign-Off, Production Launch & Handover `[WAIT FOR CLIENT COST APPROVAL]`
+## Milestone 7 — Cost Sign-Off, Production Launch & Handover
 
-- [ ] **Step 7.1 — Commercial Hosting & Service Cost Confirmation**
-  - **Goal:** Satisfy `tech-stack.md` rule: confirm all recurring costs with the client before production deployment.
+- [ ] **Step 7.1 — Commercial Domain & Free-Tier Limits Confirmation**
+  - **Goal:** Satisfy `tech-stack.md` rule: confirm recurring costs and free-tier terms before production launch.
   - **Actions:**
-    - Share itemized monthly/annual cost summary for **Vercel Pro**, **Neon PostgreSQL (EU)**, **Cloudflare R2 (EU)**, **Resend**, and `.om`/`.com` domain registration/renewal.
-  - **Verify:** Explicit written client approval of production costs recorded before cutover.
+    - Confirm `al-talluq.com` Namecheap registration (`$12.28` Year 1, `~$16.18/yr` renewal, Domain Privacy `$0`), plus `$0` free tiers for Cloudflare DNS/Tunnel/Turnstile/R2 (10 GB/mo free, card on file for R2 activation) and Resend (3,000 emails/mo free), and client Windows PC uptime/UPS requirements.
+  - **Verify:** Client confirms domain/hosting terms before production cutover.
 
-- [ ] **Step 7.2 — Production Provisioning, DNS, Firewall & Cutover**
-  - **Goal:** Launch securely on the client's custom domain.
+- [ ] **Step 7.2 — Production Windows PC Cutover, Cloudflare Tunnel, DNS & WAF**
+  - **Goal:** Launch securely on `https://al-talluq.com` backed by the client's Windows PC.
   - **Actions:**
-    - Provision production **Neon (`aws-eu-central-1` Frankfurt)**, **Cloudflare R2 (EU public + private + backup buckets)**, **Vercel Pro (`fra1` Frankfurt)**, **Cloudflare Turnstile** (production domain keys), and **Resend** (verify SPF, DKIM, DMARC DNS records).
-    - Configure **Vercel Firewall** edge rate-limiting rules on `/api/inquiries` and `/api/auth/*`.
-    - Run `pnpm drizzle-kit migrate` against production `DATABASE_URL_DIRECT`, load approved content, and bootstrap production `admin` account + mandatory TOTP 2FA.
-    - Connect custom domain and verify HTTPS/TLS + HSTS.
-  - **Verify:** Production site loads over HTTPS on `/ar` and `/en`; `GET /api/health` returns `200`; `pnpm test:release-gate` passes against production URL.
+    - Follow [`docs/windows-deployment.md`](docs/windows-deployment.md): remove `ALLOW_INDEXING=false`, set `SITE_URL="https://al-talluq.com"`, `BETTER_AUTH_URL="https://al-talluq.com"`, `TRUSTED_CLIENT_IP_HEADER="cf-connecting-ip"`, live R2 EU, live Turnstile, and verified Resend (`no-reply@al-talluq.com` → `altalluqgoldentraed@gmail.com`).
+    - Configure Cloudflare WAF/Rate Limiting rules on `/api/inquiries` and `/api/auth/*`, and disable Cloudflare Rocket Loader / Email Obfuscation (for strict CSP compatibility).
+    - Run `pnpm build`, install Next.js (`pnpm start`) and `cloudflared` as auto-starting Windows Services, disable Windows sleep/hibernate, and bootstrap production `admin` account + mandatory TOTP 2FA.
+  - **Verify:** `https://al-talluq.com` loads over HTTPS on `/ar` and `/en`; `GET https://al-talluq.com/api/health` returns `200`; `pnpm test:release-gate` passes 100% green against `https://al-talluq.com`.
 
 - [ ] **Step 7.3 — Backup Restore Drill, Production Smoke Test & Handover**
   - **Goal:** Prove operational readiness and hand over admin access securely.
   - **Actions:**
-    - Configure automated daily encrypted `pg_dump` backup to private EU R2 backup bucket (30-day retention) and execute **one full test restore** into a temporary Neon branch to verify backup integrity.
-    - Run live smoke tests: AR/EN navigation, inquiry submission + Resend delivery + authenticated CV download + 1-click PDPL erasure of the test inquiry.
-    - Deliver concise bilingual Admin & Editor guide (logging in with 2FA, adding projects/photos, managing inquiries & PDPL erasure, switching themes).
+    - Configure automated daily encrypted `pg_dump` backup via Windows Task Scheduler to the private EU R2 backup bucket (30-day retention) and execute **one full test restore** into a temporary local PostgreSQL database to verify backup integrity.
+    - Run live smoke tests on `https://al-talluq.com`: AR/EN navigation, inquiry submission + Resend delivery + authenticated CV download + 1-click PDPL erasure of the test inquiry.
+    - Deliver concise bilingual Admin & Editor guide (logging in with 2FA, adding projects/photos, managing inquiries & PDPL erasure, switching themes, and keeping the host PC powered/online).
   - **Verify:** Backup restore test passes; test inquiry cleanly erased from DB & R2; admin credentials & 2FA recovery instructions handed over securely (never stored in git).
 
 ---

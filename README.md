@@ -213,28 +213,29 @@ pnpm test:release-gate
 
 ## Deployment
 
-Target architecture (planned in [tech-stack.md](tech-stack.md) and [steps.md](steps.md)):
+Confirmed target architecture (see [DECISIONS.md](DECISIONS.md) and the step-by-step AnyDesk runbook in [docs/windows-deployment.md](docs/windows-deployment.md)):
 
-- **App hosting:** Vercel Pro (`fra1` Frankfurt region)
-- **Database:** Neon PostgreSQL (`aws-eu-central-1` Frankfurt)
-- **Object storage:** Cloudflare R2 (EU jurisdiction — separate public, private, and backup buckets)
-- **Email & anti-spam:** Resend (with verified SPF/DKIM/DMARC domain) and Cloudflare Turnstile (production domain keys)
+- **Domain & DNS:** `al-talluq.com` registered on Namecheap, delegated to **Cloudflare Free DNS**
+- **App & database hosting:** Self-hosted on the client's **Windows PC** in Salalah, Oman (Node.js 24 LTS + local PostgreSQL 17+), exposed over HTTPS via **Cloudflare Tunnel (`cloudflared`)** with `TRUSTED_CLIENT_IP_HEADER="cf-connecting-ip"`
+- **Object storage:** **Cloudflare R2** (EU jurisdiction, free tier — separate public `media.al-talluq.com`, private CV, and daily DB backup buckets)
+- **Email & anti-spam:** **Resend** (free tier, verified on `al-talluq.com` SPF/DKIM/DMARC) and **Cloudflare Turnstile** (production keys for `al-talluq.com`)
 
-Deployment checklist:
+Deployment checklist (full commands in [docs/windows-deployment.md](docs/windows-deployment.md)):
 
-1. Configure all required production environment variables in Vercel (for staging/preview deployments, `VERCEL_ENV=preview` or `ALLOW_INDEXING=false` automatically enforces `noindex`).
-2. Run migrations against the direct Neon connection string: `DATABASE_URL_DIRECT="<neon-direct-url>" pnpm drizzle-kit migrate`.
-3. Seed initial structure on a fresh database (`pnpm db:seed`) and create the first admin account (`pnpm seed:admin`).
-4. Replace all client placeholders via `/admin` (Milestone 6) and connect the custom domain (`TODO`: domain name not yet finalized).
-5. Verify `GET /api/health` returns `200` and run `pnpm test:release-gate` against the deployed URL until all checks pass.
+1. Delegate `al-talluq.com` nameservers at Namecheap to Cloudflare, create the 3 EU R2 buckets, Turnstile widget, and Resend DNS records.
+2. Configure `.env.production.local` on the Windows PC **before** running `pnpm build` (required so `next.config.ts` embeds `R2_PUBLIC_BASE_URL` and CSP origins).
+3. Run migrations (`pnpm db:migrate`), load the curated database dump or run `pnpm db:seed`, re-upload the 12 curated v2 photos into real R2 EU via `/admin/media`, and create the production admin account (`pnpm seed:admin`).
+4. Run Next.js (`pnpm start`) and `cloudflared` as auto-starting Windows Services, disable sleep/hibernate, and schedule daily encrypted `pg_dump` backups to the private R2 backup bucket.
+5. Verify `GET https://al-talluq.com/api/health` returns `200` and run `pnpm test:release-gate` until all checks pass.
 
 ## Known Limitations
 
-- **Pre-launch client content pending:** Initial seed data still contains unconfirmed placeholder fields (`whatsapp`, working hours, social links, logo/project photos) tracked in `/admin` Dashboard. `pnpm test:release-gate` intentionally fails until these are replaced in Milestone 6.
+- **Remaining pre-launch assets:** `logo_media_id` and `og_image_media_id` remain in `site_settings.placeholder_fields` pending final client vector logo/OG assets (`pnpm test:release-gate` intentionally fails until supplied and live R2/Turnstile/Resend env vars are active).
+- **Self-hosted PC availability:** Because the app and PostgreSQL run on an office Windows PC, uptime depends on power, internet, disabled sleep/hibernate, and auto-start services (mitigated with UPS if available and daily off-PC R2 backups).
 - **Local storage fallback is dev/CI-only:** If any `R2_*` variable is missing, local development and CI write uploads to `.local-storage/`. Real production runtimes fail closed with `StorageConfigError`.
 - **Single-worker E2E execution:** `playwright.config.ts` sets `workers: 1` and `vitest.config.ts` sets `fileParallelism: false` because tests share one PostgreSQL database.
 - **Scope boundary:** ERP, accounting, HR, and payroll are intentionally out of scope.
-- **External services not yet provisioned live:** Production Neon, Cloudflare R2, Resend, Turnstile, and Vercel deployments are scheduled for Milestones 6–7 and have not yet been tested against live production credentials.
+- **External services not yet provisioned live:** Production Cloudflare R2, Cloudflare Tunnel, Resend, and Turnstile are scheduled for Milestones 6.3–7 and have not yet been tested against live production credentials.
 
 ## Contributing and License
 

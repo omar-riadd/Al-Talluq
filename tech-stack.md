@@ -24,13 +24,13 @@ One TypeScript app serving the public site, the admin panel and the server logic
 |---|---|
 | API | Server Actions for admin mutations; Route Handlers where an HTTP endpoint is needed |
 | Validation | Zod, on the server for every input |
-| Database | PostgreSQL (hosted on Neon) |
+| Database | PostgreSQL 17+ (local on client Windows PC; portable to Neon if migrated later) |
 | ORM and migrations | Drizzle ORM + Drizzle Kit |
 | Authentication | Better Auth; email + password, no public sign-up, two-factor for admins |
-| File storage | Cloudflare R2 |
+| File storage | Cloudflare R2 (EU jurisdiction, free tier: public `media.al-talluq.com` + private + backup buckets) |
 | Image processing | sharp |
-| Email (contact form) | Resend |
-| Spam protection | Cloudflare Turnstile + rate limiting |
+| Email (contact form) | Resend (free tier, verified on `al-talluq.com`) |
+| Spam protection | Cloudflare Turnstile + PostgreSQL rate limiting (`cf-connecting-ip`) + Cloudflare WAF |
 
 ## Admin panel scope (`/admin`)
 - Manage services, projects, awards, clients, gallery and company details
@@ -48,7 +48,7 @@ Not included: ERP, accounting, HR or payroll.
 | Lint and format | ESLint + Prettier |
 | Tests | Vitest (logic), Playwright (main flows, both languages) |
 | CI | GitHub Actions: type check, lint, test, build |
-| Hosting | Vercel (Pro plan, since this is commercial work) |
+| Hosting & Domain | Self-hosted on client's Windows PC (Node.js 24 + local PostgreSQL) via **Cloudflare Tunnel (`cloudflared`)** & Cloudflare Free DNS for **`al-talluq.com`** (registered on Namecheap) |
 | Repository | Private GitHub repo |
 
 ## Rules
