@@ -49,6 +49,16 @@ const REQUIRED_R2_VARS = [
   "R2_PRIVATE_BUCKET",
 ] as const;
 
+function isProductionStorageRuntime(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.NODE_ENV !== "production") {
+    return false;
+  }
+  if (env.VERCEL_ENV === "production") {
+    return true;
+  }
+  return env.CI !== "true";
+}
+
 export function resolveR2Config(
   env: NodeJS.ProcessEnv = process.env,
 ): { mode: "r2"; config: R2Config } | { mode: "local"; rootDir: string } {
@@ -68,7 +78,7 @@ export function resolveR2Config(
     };
   }
 
-  if (env.NODE_ENV === "production") {
+  if (isProductionStorageRuntime(env)) {
     throw new StorageConfigError(
       `Missing required Cloudflare R2 environment variables in production: ${missing.join(", ")}`,
     );

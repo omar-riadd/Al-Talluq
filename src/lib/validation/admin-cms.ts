@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+// Disable Zod v4 JIT Function("") probe so strict production CSP without 'unsafe-eval' never fires a violation.
+z.config({ jitless: true });
+
 export const publicationStatusSchema = z.enum(["draft", "published", "private"]);
 export type PublicationStatus = z.infer<typeof publicationStatusSchema>;
 

@@ -153,12 +153,26 @@ describe.skipIf(!hasDatabase)(
       await db.delete(rateLimit);
     });
 
-    it("throws a clear StorageConfigError in production when R2 env vars are missing, and uses local fallback in dev/test", () => {
+    it("throws a clear StorageConfigError in real production when R2 env vars are missing, and uses local fallback in dev/test/CI", () => {
       expect(() => resolveR2Config({ NODE_ENV: "production" } as NodeJS.ProcessEnv)).toThrow(
         StorageConfigError,
       );
+      expect(() =>
+        resolveR2Config({
+          NODE_ENV: "production",
+          VERCEL_ENV: "production",
+          CI: "true",
+        } as NodeJS.ProcessEnv),
+      ).toThrow(StorageConfigError);
+
       const localResolved = resolveR2Config({ NODE_ENV: "test" } as NodeJS.ProcessEnv);
       expect(localResolved.mode).toBe("local");
+
+      const ciResolved = resolveR2Config({
+        NODE_ENV: "production",
+        CI: "true",
+      } as NodeJS.ProcessEnv);
+      expect(ciResolved.mode).toBe("local");
     });
 
     it("rejects cross-origin POST requests with 403 across upload, presign, and confirm endpoints", async () => {

@@ -47,6 +47,6 @@ Stack locked in `tech-stack.md`: TypeScript (strict), Node.js 24 LTS, Next.js 16
 
 ## Git
 - Branch: `main` (`origin` → `https://github.com/omar-riadd/Al-Ta-lluq.git`)
-- Last commit: Step 5.2 (`feat(step-5.2): add security headers, /api/health, dynamic site_settings SEO/JSON-LD, sitemap/robots, and CSP E2E verification`)
+- Last commit: `fix(ci): allow local R2 fallback in CI (keeping prod fail-closed) and enable Zod v4 jitless mode for strict production CSP`
 - Working tree: clean after commit & push
 

@@ -13,6 +13,9 @@ import { Label } from "@/components/ui/label";
 import type { AdminDictionary } from "@/lib/admin/i18n";
 import { authClient } from "@/lib/auth-client";
 
+// Disable Zod v4 JIT Function("") probe so strict production CSP without 'unsafe-eval' never fires a violation.
+z.config({ jitless: true });
+
 const loginSchema = z.object({
   email: z.string().trim().email(),
   password: z.string().min(1),
