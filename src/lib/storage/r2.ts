@@ -50,13 +50,7 @@ const REQUIRED_R2_VARS = [
 ] as const;
 
 function isProductionStorageRuntime(env: NodeJS.ProcessEnv = process.env): boolean {
-  if (env.NODE_ENV !== "production") {
-    return false;
-  }
-  if (env.VERCEL_ENV === "production") {
-    return true;
-  }
-  return env.CI !== "true";
+  return env.NODE_ENV === "production" && env.CI !== "true";
 }
 
 export function resolveR2Config(

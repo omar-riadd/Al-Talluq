@@ -157,13 +157,6 @@ describe.skipIf(!hasDatabase)(
       expect(() => resolveR2Config({ NODE_ENV: "production" } as NodeJS.ProcessEnv)).toThrow(
         StorageConfigError,
       );
-      expect(() =>
-        resolveR2Config({
-          NODE_ENV: "production",
-          VERCEL_ENV: "production",
-          CI: "true",
-        } as NodeJS.ProcessEnv),
-      ).toThrow(StorageConfigError);
 
       const localResolved = resolveR2Config({ NODE_ENV: "test" } as NodeJS.ProcessEnv);
       expect(localResolved.mode).toBe("local");

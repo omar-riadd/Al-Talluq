@@ -16,17 +16,16 @@ import {
 function buildValidProductionEnv(): NodeJS.ProcessEnv {
   return {
     NODE_ENV: "production",
-    VERCEL_ENV: "production",
-    SITE_URL: "https://altalluq.om",
+    SITE_URL: "https://al-talluq.com",
     R2_ACCOUNT_ID: "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4",
     R2_ACCESS_KEY_ID: "9f8e7d6c5b4a32109f8e7d6c5b4a3210",
     R2_SECRET_ACCESS_KEY: "s3cr3t-r2-production-key-value-998877665544332211",
     R2_PUBLIC_BUCKET: "altalluq-public-eu",
-    R2_PUBLIC_BASE_URL: "https://media.altalluq.om",
+    R2_PUBLIC_BASE_URL: "https://media.al-talluq.com",
     R2_PRIVATE_BUCKET: "altalluq-private-eu",
     RESEND_API_KEY: "re_LiveProductionKeyValue0123456789ABCDEF",
-    RESEND_FROM_EMAIL: "Al-Ta'lluq Website <noreply@altalluq.om>",
-    INQUIRY_NOTIFY_EMAIL: "inquiries@altalluq.om",
+    RESEND_FROM_EMAIL: "Al-Ta'lluq Website <no-reply@al-talluq.com>",
+    INQUIRY_NOTIFY_EMAIL: "altalluqgoldentraed@gmail.com",
     TURNSTILE_SITE_KEY: "0x4AAAAAAAProdSiteKey0123456789",
     TURNSTILE_SECRET_KEY: "0x4AAAAAAAProdSecretKey0123456789ABCDEF",
     BETTER_AUTH_SECRET: "9876543210abcdef9876543210abcdef9876543210abcdef",
@@ -73,13 +72,13 @@ describe("Step 5.3 — Pre-Launch Release Gate (Env, Read-Only DB, Published Tes
 
   it("fails on test-mode R2, Resend, Turnstile, Site URL, and noindex without leaking any env/secret values", () => {
     const secretMarkerR2 = "test-r2-secret-SHOULD-NEVER-APPEAR-IN-OUTPUT";
-    const secretMarkerResend = "re_test_SHOULD_NEVER_APPEAR_IN_OUTPUT";
+    const secretMarkerResend = "re_test_SHOULD_NEVER-APPEAR-IN-OUTPUT";
     const secretMarkerAuth = "ci-only-secret-SHOULD-NEVER-APPEAR-IN-OUTPUT";
     const secretMarkerSalt = "dev-only-salt-SHOULD-NEVER-APPEAR-IN-OUTPUT";
 
     const testModeEnv: NodeJS.ProcessEnv = {
       NODE_ENV: "production",
-      VERCEL_ENV: "preview",
+      APP_ENV: "staging",
       SITE_URL: "http://127.0.0.1:3000",
       R2_ACCOUNT_ID: "dummy-account-id",
       R2_ACCESS_KEY_ID: "test-access-key",

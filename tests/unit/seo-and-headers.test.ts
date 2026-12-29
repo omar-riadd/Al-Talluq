@@ -76,9 +76,8 @@ describe("Step 5.2 — Security Headers & CSP Policy", () => {
   it("sets HSTS to max-age=63072000 ONLY (no includeSubDomains, no preload) and includes all required headers", () => {
     const prodEnv = {
       NODE_ENV: "production",
-      VERCEL_ENV: "production",
-      SITE_URL: "https://altalluq.om",
-      R2_PUBLIC_BASE_URL: "https://media.altalluq.om",
+      SITE_URL: "https://al-talluq.com",
+      R2_PUBLIC_BASE_URL: "https://media.al-talluq.com",
       R2_ACCOUNT_ID: "cfaccount123",
     } as unknown as NodeJS.ProcessEnv;
 
@@ -97,7 +96,7 @@ describe("Step 5.2 — Security Headers & CSP Policy", () => {
     const csp = map.get("Content-Security-Policy") ?? "";
     expect(csp).toContain("default-src 'self'");
     expect(csp).toContain("https://challenges.cloudflare.com");
-    expect(csp).toContain("https://media.altalluq.om");
+    expect(csp).toContain("https://media.al-talluq.com");
     expect(csp).toContain("https://cfaccount123.eu.r2.cloudflarestorage.com");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");
@@ -123,14 +122,13 @@ describe("Step 5.2 — Security Headers & CSP Policy", () => {
 });
 
 describe("Step 5.2 — SITE_URL Environment Resolution & Staging/Preview Noindex", () => {
-  it("resolves canonical URL strictly from env vars and fails clearly in production if missing or invalid", () => {
+  it("resolves canonical URL strictly from env vars and fails clearly in production if missing, invalid, or non-HTTPS", () => {
     expect(
       getSiteBaseUrl({
         NODE_ENV: "production",
-        VERCEL_ENV: "production",
-        SITE_URL: "https://altalluq.om/extra/path/",
+        SITE_URL: "https://al-talluq.com/extra/path/",
       } as unknown as NodeJS.ProcessEnv),
-    ).toBe("https://altalluq.om");
+    ).toBe("https://al-talluq.com");
 
     // Missing in production -> throws clearly
     expect(() =>
@@ -139,20 +137,11 @@ describe("Step 5.2 — SITE_URL Environment Resolution & Staging/Preview Noindex
       } as unknown as NodeJS.ProcessEnv),
     ).toThrow(SiteUrlConfigError);
 
+    // Non-HTTPS in self-hosted production -> throws clearly (zero VERCEL_ENV dependency)
     expect(() =>
       getSiteBaseUrl({
         NODE_ENV: "production",
-        VERCEL_ENV: "production",
-        CI: "true",
-      } as unknown as NodeJS.ProcessEnv),
-    ).toThrow(SiteUrlConfigError);
-
-    // Non-HTTPS in Vercel production -> throws clearly
-    expect(() =>
-      getSiteBaseUrl({
-        NODE_ENV: "production",
-        VERCEL_ENV: "production",
-        SITE_URL: "http://altalluq.om",
+        SITE_URL: "http://al-talluq.com",
       } as unknown as NodeJS.ProcessEnv),
     ).toThrow(SiteUrlConfigError);
 
@@ -167,11 +156,14 @@ describe("Step 5.2 — SITE_URL Environment Resolution & Staging/Preview Noindex
 
   it("enforces noindex across metadata, robots.txt, and X-Robots-Tag for staging and preview deployments", () => {
     const nonIndexableEnvs: NodeJS.ProcessEnv[] = [
-      { NODE_ENV: "production", VERCEL_ENV: "preview", SITE_URL: "https://preview.altalluq.om" },
-      { NODE_ENV: "production", VERCEL_ENV: "development", SITE_URL: "https://dev.altalluq.om" },
-      { NODE_ENV: "production", APP_ENV: "staging", SITE_URL: "https://staging.altalluq.om" },
-      { NODE_ENV: "production", APP_ENV: "preview", SITE_URL: "https://preview.altalluq.om" },
-      { NODE_ENV: "production", ALLOW_INDEXING: "false", SITE_URL: "https://staging.altalluq.om" },
+      { NODE_ENV: "production", APP_ENV: "staging", SITE_URL: "https://staging.al-talluq.com" },
+      { NODE_ENV: "production", APP_ENV: "preview", SITE_URL: "https://preview.al-talluq.com" },
+      { NODE_ENV: "production", APP_ENV: "development", SITE_URL: "https://dev.al-talluq.com" },
+      {
+        NODE_ENV: "production",
+        ALLOW_INDEXING: "false",
+        SITE_URL: "https://staging.al-talluq.com",
+      },
     ] as unknown as NodeJS.ProcessEnv[];
 
     const settings = makeCustomSettings();
@@ -203,7 +195,6 @@ describe("Step 5.2 — Dynamic site_settings Metadata & JSON-LD (Zero Hardcoded 
   it("reads company details dynamically from site_settings in metadata, Organization JSON-LD, and Service JSON-LD", () => {
     const env = {
       NODE_ENV: "production",
-      VERCEL_ENV: "production",
       SITE_URL: "https://altalluq.om",
     } as unknown as NodeJS.ProcessEnv;
     const settings = makeCustomSettings();

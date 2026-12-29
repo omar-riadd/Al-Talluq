@@ -13,16 +13,10 @@ const DEFAULT_DEV_SITE_URL = "http://127.0.0.1:3000";
 const NON_INDEXABLE_APP_ENVS = new Set(["staging", "preview", "development"]);
 
 /**
- * True for real production deployments (Vercel production or non-CI NODE_ENV=production).
+ * True for real production deployments (non-CI NODE_ENV=production).
  */
 export function isProductionSiteRuntime(env: NodeJS.ProcessEnv = process.env): boolean {
-  if (env.NODE_ENV !== "production") {
-    return false;
-  }
-  if (env.VERCEL_ENV === "production") {
-    return true;
-  }
-  return env.CI !== "true";
+  return env.NODE_ENV === "production" && env.CI !== "true";
 }
 
 /**
@@ -32,11 +26,6 @@ export function isProductionSiteRuntime(env: NodeJS.ProcessEnv = process.env): b
  */
 export function isSearchIndexingAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
   if (env.ALLOW_INDEXING?.trim().toLowerCase() === "false") {
-    return false;
-  }
-
-  const vercelEnv = env.VERCEL_ENV?.trim().toLowerCase();
-  if (vercelEnv === "preview" || vercelEnv === "development") {
     return false;
   }
 
@@ -52,8 +41,7 @@ export function isSearchIndexingAllowed(env: NodeJS.ProcessEnv = process.env): b
  * Resolves the canonical public site origin strictly from server environment variables
  * (`SITE_URL`, falling back to `BETTER_AUTH_URL`) — NEVER from the HTTP `Host` header.
  *
- * Fails clearly with `SiteUrlConfigError` in production if missing or invalid
- * (and requires `https:` when `VERCEL_ENV === "production"`).
+ * Fails clearly with `SiteUrlConfigError` in production if missing, invalid, or non-HTTPS.
  */
 export function getSiteBaseUrl(env: NodeJS.ProcessEnv = process.env): string {
   const raw = env.SITE_URL?.trim() || env.BETTER_AUTH_URL?.trim() || "";
@@ -80,8 +68,8 @@ export function getSiteBaseUrl(env: NodeJS.ProcessEnv = process.env): string {
     );
   }
 
-  if (env.VERCEL_ENV === "production" && parsed.protocol !== "https:") {
-    throw new SiteUrlConfigError("SITE_URL must use https:// in Vercel production deployments.");
+  if (isProductionSiteRuntime(env) && parsed.protocol !== "https:") {
+    throw new SiteUrlConfigError("SITE_URL must use https:// in production deployments.");
   }
 
   return parsed.origin;

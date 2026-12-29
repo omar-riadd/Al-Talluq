@@ -141,10 +141,13 @@ export default async function AdminDashboardPage() {
 
       {/* Inquiries by Tab */}
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between gap-4">
           <CardTitle>{dict.dashboard.inquiriesTitle}</CardTitle>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/admin/inquiries">{dict.dashboard.editLink}</Link>
+          </Button>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {(["quote", "vendor", "career", "general"] as const).map((tab) => (
               <div key={tab} className="rounded-md border border-slate-200 bg-slate-50 p-4">
@@ -158,6 +161,27 @@ export default async function AdminDashboardPage() {
               </div>
             ))}
           </div>
+
+          {dashboard.inquiryCounts.oldUnarchivedCount > 0 ? (
+            <div
+              data-testid="old-unarchived-inquiries-alert"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
+            >
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                <p>
+                  {locale === "ar"
+                    ? `يوجد ${dashboard.inquiryCounts.oldUnarchivedCount} طلب غير مؤرشف مضى عليه أكثر من 12 شهراً${dashboard.inquiryCounts.oldUnarchivedWithCvCount > 0 ? ` (منها ${dashboard.inquiryCounts.oldUnarchivedWithCvCount} بسيرة ذاتية مرفقة)` : ""}. يُرجى مراجعتها وأرشفتها أو محوها وفق سياسة الاحتفاظ.`
+                    : `${dashboard.inquiryCounts.oldUnarchivedCount} unarchived inquiry(s) are older than 12 months${dashboard.inquiryCounts.oldUnarchivedWithCvCount > 0 ? ` (${dashboard.inquiryCounts.oldUnarchivedWithCvCount} with attached CV)` : ""}. Review and archive or erase them to keep retention clocks moving.`}
+                </p>
+              </div>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/admin/inquiries?filter=old-unarchived">
+                  {locale === "ar" ? "مراجعة الطلبات القديمة" : "Review Old Unarchived"}
+                </Link>
+              </Button>
+            </div>
+          ) : null}
         </CardContent>
       </Card>
 

@@ -95,18 +95,22 @@ test.describe("Step 5.1 — Public Inquiry Form, Turnstile, Private CV & Admin I
       await page.goto(`/${locale}/privacy`);
       const processors = page.getByTestId("privacy-processors-section");
       await expect(processors).toBeVisible();
-      await expect(processors).toContainText("Neon PostgreSQL");
+      await expect(processors).toContainText("PostgreSQL");
+      await expect(processors).toContainText("Cloudflare Proxy & Tunnel");
       await expect(processors).toContainText("Cloudflare R2");
-      await expect(processors).toContainText("Vercel");
       await expect(processors).toContainText("Cloudflare Turnstile");
       await expect(processors).toContainText("Resend");
+      await expect(processors).not.toContainText("Vercel");
+      await expect(processors).not.toContainText("Neon PostgreSQL");
 
       await page.goto(`/${locale}/contact`);
       const form = page.getByTestId("contact-inquiry-form");
-      await expect(form).toContainText("Neon PostgreSQL");
+      await expect(form).toContainText("PostgreSQL");
+      await expect(form).toContainText("Cloudflare Proxy & Tunnel");
       await expect(form).toContainText("Cloudflare R2");
       await expect(form).toContainText("Cloudflare Turnstile");
       await expect(form).toContainText("Resend");
+      await expect(form).not.toContainText("Vercel");
     }
   });
 

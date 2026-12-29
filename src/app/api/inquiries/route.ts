@@ -14,7 +14,7 @@ import { MAX_CV_SIZE_BYTES } from "@/lib/validation/inquiry";
 
 /** Hard byte caps enforced incrementally while reading the request stream. */
 export const MAX_INQUIRY_JSON_BYTES = 64 * 1024; // 64 KB
-export const MAX_INQUIRY_MULTIPART_BYTES = MAX_CV_SIZE_BYTES + 256 * 1024; // 4.25 MB (< Vercel 4.5 MB cap)
+export const MAX_INQUIRY_MULTIPART_BYTES = MAX_CV_SIZE_BYTES + 256 * 1024; // 4.25 MB total cap
 const MAX_MULTIPART_ENTRIES = 25;
 
 const ALLOWED_MULTIPART_FIELDS = new Set<string>([
@@ -230,7 +230,13 @@ export async function POST(request: Request) {
     if (err instanceof MediaValidationError) {
       return NextResponse.json({ error: err.message, code: err.code }, { status: 400 });
     }
-    if (err instanceof RateLimitConfigError || err instanceof StorageConfigError) {
+    if (err instanceof RateLimitConfigError) {
+      return NextResponse.json(
+        { error: "Service configuration error.", code: err.code },
+        { status: err.status },
+      );
+    }
+    if (err instanceof StorageConfigError) {
       return NextResponse.json(
         { error: "Service configuration error.", code: err.code },
         { status: 500 },

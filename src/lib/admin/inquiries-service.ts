@@ -49,6 +49,16 @@ export function getCvRetentionCutoff(now: Date = new Date()): Date {
   return cutoff;
 }
 
+/**
+ * Computes the 12-month threshold for flagging unarchived inquiries (`status !== 'archived'`)
+ * so inquiries left open indefinitely still surface for staff archival or PDPL erasure review.
+ */
+export function getOldUnarchivedCutoff(now: Date = new Date()): Date {
+  const cutoff = new Date(now.getTime());
+  cutoff.setUTCFullYear(cutoff.getUTCFullYear() - 1);
+  return cutoff;
+}
+
 export interface ListInquiriesFilters {
   inquiryType?: InquiryTypeFilter;
   status?: InquiryStatus;

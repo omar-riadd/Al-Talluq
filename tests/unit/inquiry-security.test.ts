@@ -51,16 +51,6 @@ describe("Step 5.1 — Turnstile Strict Configuration & Verification", () => {
           TURNSTILE_SITE_KEY: testSiteKey,
         } as unknown as NodeJS.ProcessEnv),
       ).toThrow(TurnstileConfigError);
-
-      // Even if CI=true were ever present alongside VERCEL_ENV=production, still refuse
-      expect(() =>
-        resolveTurnstileSiteKey({
-          NODE_ENV: "production",
-          VERCEL_ENV: "production",
-          CI: "true",
-          TURNSTILE_SITE_KEY: testSiteKey,
-        } as unknown as NodeJS.ProcessEnv),
-      ).toThrow(TurnstileConfigError);
     }
 
     for (const testSecretKey of CLOUDFLARE_TEST_SECRET_KEYS) {
@@ -120,53 +110,76 @@ describe("Step 5.1 — Turnstile Strict Configuration & Verification", () => {
   });
 });
 
-describe("Step 5.1 — Platform-Only Client IP Extraction (Anti-Spoofing)", () => {
-  it("ignores visitor-spoofable headers and reads only x-vercel-forwarded-for by default", () => {
+describe("Step 5.1 — Cloudflare-Only Client IP Extraction (Anti-Spoofing & Fail-Closed)", () => {
+  it("ignores spoofed x-vercel-forwarded-for and other untrusted headers, reading ONLY cf-connecting-ip", () => {
     const spoofedHeaders = new Headers({
+      "x-vercel-forwarded-for": "203.0.113.99",
       "x-forwarded-for": "198.51.100.1, 10.0.0.1",
       "x-real-ip": "198.51.100.2",
       forwarded: "for=198.51.100.3",
       "client-ip": "198.51.100.4",
       "true-client-ip": "198.51.100.5",
-      "cf-connecting-ip": "198.51.100.6",
     });
 
-    expect(extractTrustedClientIp(spoofedHeaders, {} as NodeJS.ProcessEnv)).toBeNull();
-
-    const vercelHeaders = new Headers({
-      "x-forwarded-for": "198.51.100.99",
-      "x-vercel-forwarded-for": "203.0.113.42",
-    });
-    expect(extractTrustedClientIp(vercelHeaders, {} as NodeJS.ProcessEnv)).toBe("203.0.113.42");
-
-    // Rejects comma-separated or malformed values even in the platform header
+    // In dev/test/CI without cf-connecting-ip, spoofed x-vercel-forwarded-for is ignored (returns null)
     expect(
-      extractTrustedClientIp(
-        new Headers({ "x-vercel-forwarded-for": "203.0.113.42, 10.0.0.1" }),
-        {} as NodeJS.ProcessEnv,
-      ),
+      extractTrustedClientIp(spoofedHeaders, { NODE_ENV: "test" } as unknown as NodeJS.ProcessEnv),
+    ).toBeNull();
+
+    // Even when x-vercel-forwarded-for is spoofed alongside cf-connecting-ip, ONLY cf-connecting-ip is used
+    const cfHeaders = new Headers({
+      "x-vercel-forwarded-for": "198.51.100.88",
+      "x-forwarded-for": "198.51.100.99",
+      "cf-connecting-ip": "203.0.113.42",
+    });
+    expect(
+      extractTrustedClientIp(cfHeaders, { NODE_ENV: "production" } as unknown as NodeJS.ProcessEnv),
+    ).toBe("203.0.113.42");
+
+    // Rejects comma-separated or malformed values even in cf-connecting-ip
+    expect(
+      extractTrustedClientIp(new Headers({ "cf-connecting-ip": "203.0.113.42, 10.0.0.1" }), {
+        NODE_ENV: "test",
+      } as unknown as NodeJS.ProcessEnv),
     ).toBeNull();
     expect(
-      extractTrustedClientIp(
-        new Headers({ "x-vercel-forwarded-for": "not-an-ip" }),
-        {} as NodeJS.ProcessEnv,
-      ),
+      extractTrustedClientIp(new Headers({ "cf-connecting-ip": "not-an-ip" }), {
+        NODE_ENV: "test",
+      } as unknown as NodeJS.ProcessEnv),
     ).toBeNull();
   });
 
-  it("refuses misconfigured spoofable TRUSTED_CLIENT_IP_HEADER and missing IP_HASH_SALT in production", () => {
+  it("fails closed in production when cf-connecting-ip is missing or invalid (even if x-vercel-forwarded-for is spoofed)", () => {
+    const prodEnv = { NODE_ENV: "production" } as unknown as NodeJS.ProcessEnv;
+
     expect(() =>
-      resolveTrustedIpHeader({
-        TRUSTED_CLIENT_IP_HEADER: "x-forwarded-for",
-      } as unknown as NodeJS.ProcessEnv),
+      extractTrustedClientIp(new Headers({ "x-vercel-forwarded-for": "203.0.113.77" }), prodEnv),
+    ).toThrow(RateLimitConfigError);
+
+    expect(() => extractTrustedClientIp(new Headers(), prodEnv)).toThrow(RateLimitConfigError);
+
+    expect(() =>
+      extractTrustedClientIp(
+        new Headers({ "cf-connecting-ip": "203.0.113.42, 10.0.0.1" }),
+        prodEnv,
+      ),
     ).toThrow(RateLimitConfigError);
 
     expect(() =>
-      resolveTrustedIpHeader({
-        TRUSTED_CLIENT_IP_HEADER: "x-real-ip",
-      } as unknown as NodeJS.ProcessEnv),
+      extractTrustedClientIp(new Headers({ "cf-connecting-ip": "not-an-ip" }), prodEnv),
     ).toThrow(RateLimitConfigError);
+  });
 
+  it("refuses misconfigured TRUSTED_CLIENT_IP_HEADER (including x-vercel-forwarded-for) and missing IP_HASH_SALT in production", () => {
+    for (const disallowed of ["x-vercel-forwarded-for", "x-forwarded-for", "x-real-ip"]) {
+      expect(() =>
+        resolveTrustedIpHeader({
+          TRUSTED_CLIENT_IP_HEADER: disallowed,
+        } as unknown as NodeJS.ProcessEnv),
+      ).toThrow(RateLimitConfigError);
+    }
+
+    expect(resolveTrustedIpHeader({} as unknown as NodeJS.ProcessEnv)).toBe("cf-connecting-ip");
     expect(
       resolveTrustedIpHeader({
         TRUSTED_CLIENT_IP_HEADER: "cf-connecting-ip",

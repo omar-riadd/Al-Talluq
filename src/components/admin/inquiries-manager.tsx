@@ -53,11 +53,15 @@ export function InquiriesManager({
   role,
   items,
   expiredCvCount,
+  oldUnarchivedCutoffIso,
+  initialOldUnarchivedOnly = false,
 }: {
   locale: AdminLocale;
   role: UserRole;
   items: InquiryRow[];
   expiredCvCount: number;
+  oldUnarchivedCutoffIso: string;
+  initialOldUnarchivedOnly?: boolean;
 }) {
   const router = useRouter();
   const isAr = locale === "ar";
@@ -66,6 +70,7 @@ export function InquiriesManager({
 
   const [typeFilter, setTypeFilter] = useState<"all" | InquiryTypeFilter>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | InquiryStatus>("all");
+  const [oldUnarchivedOnly, setOldUnarchivedOnly] = useState(initialOldUnarchivedOnly);
   const [selectedId, setSelectedId] = useState<string | null>(items[0]?.id ?? null);
   const [statusInput, setStatusInput] = useState<InquiryStatus>(
     (items[0]?.status as InquiryStatus) ?? "new",
@@ -76,9 +81,18 @@ export function InquiriesManager({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  const isOldUnarchived = (row: InquiryRow) =>
+    row.status !== "archived" && row.createdAt <= oldUnarchivedCutoffIso;
+
+  const oldUnarchivedItems = items.filter(isOldUnarchived);
+  const oldUnarchivedWithCvCount = oldUnarchivedItems.filter((r) =>
+    Boolean(r.attachmentMediaId),
+  ).length;
+
   const filtered = items.filter((row) => {
     if (typeFilter !== "all" && row.inquiryType !== typeFilter) return false;
     if (statusFilter !== "all" && row.status !== statusFilter) return false;
+    if (oldUnarchivedOnly && !isOldUnarchived(row)) return false;
     return true;
   });
 
@@ -240,6 +254,35 @@ export function InquiriesManager({
         </Alert>
       ) : null}
 
+      {oldUnarchivedItems.length > 0 ? (
+        <Alert
+          data-testid="inquiries-old-unarchived-banner"
+          className="border-amber-300 bg-amber-50 text-amber-950"
+        >
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <span>
+              {isAr
+                ? `تنبيه الاحتفاظ: يوجد ${oldUnarchivedItems.length} طلب غير مؤرشف مضى عليه أكثر من 12 شهراً${oldUnarchivedWithCvCount > 0 ? ` (منها ${oldUnarchivedWithCvCount} بسيرة ذاتية مرفقة)` : ""}. الأرشفة مطلوبة لبدء عدّاد مدة الاحتفاظ.`
+                : `Retention alert: ${oldUnarchivedItems.length} unarchived inquiry(s) are older than 12 months${oldUnarchivedWithCvCount > 0 ? ` (${oldUnarchivedWithCvCount} with attached CV)` : ""}. Archive or erase them so records do not stay open indefinitely.`}
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant={oldUnarchivedOnly ? "default" : "outline"}
+              onClick={() => setOldUnarchivedOnly((prev) => !prev)}
+            >
+              {oldUnarchivedOnly
+                ? isAr
+                  ? "عرض جميع الطلبات"
+                  : "Show All Inquiries"
+                : isAr
+                  ? "تصفية القديمة غير المؤرشفة"
+                  : "Filter Old Unarchived"}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
       {/* Filters */}
       <Card>
         <CardContent className="flex flex-wrap items-end gap-4 pt-6">
@@ -270,6 +313,19 @@ export function InquiriesManager({
               <option value="replied">{isAr ? "تم الرد" : "Replied"}</option>
               <option value="archived">{isAr ? "مؤرشف" : "Archived"}</option>
             </select>
+          </div>
+          <div className="space-y-1">
+            <Button
+              type="button"
+              size="sm"
+              variant={oldUnarchivedOnly ? "default" : "outline"}
+              onClick={() => setOldUnarchivedOnly((prev) => !prev)}
+              data-testid="filter-old-unarchived-btn"
+            >
+              {isAr
+                ? `غير مؤرشف +12 شهراً (${oldUnarchivedItems.length})`
+                : `Old Unarchived >12m (${oldUnarchivedItems.length})`}
+            </Button>
           </div>
         </CardContent>
       </Card>
@@ -315,17 +371,27 @@ export function InquiriesManager({
                         <Badge variant="outline">{row.inquiryType}</Badge>
                       </TableCell>
                       <TableCell>
-                        <Badge
-                          variant={
-                            row.status === "new"
-                              ? "warning"
-                              : row.status === "replied"
-                                ? "success"
-                                : "secondary"
-                          }
-                        >
-                          {row.status}
-                        </Badge>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge
+                            variant={
+                              row.status === "new"
+                                ? "warning"
+                                : row.status === "replied"
+                                  ? "success"
+                                  : "secondary"
+                            }
+                          >
+                            {row.status}
+                          </Badge>
+                          {isOldUnarchived(row) ? (
+                            <Badge
+                              variant="destructive"
+                              data-testid={`old-unarchived-badge-${row.id}`}
+                            >
+                              {isAr ? "+12 شهراً" : ">12m unarchived"}
+                            </Badge>
+                          ) : null}
+                        </div>
                       </TableCell>
                       <TableCell className="font-mono text-xs">
                         {row.createdAt.slice(0, 10)}

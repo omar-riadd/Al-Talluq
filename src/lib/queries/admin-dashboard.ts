@@ -70,6 +70,8 @@ export interface AdminDashboardData {
       career: number;
       general: number;
     };
+    oldUnarchivedCount: number;
+    oldUnarchivedWithCvCount: number;
   };
   incompleteTranslations: IncompleteTranslationItem[];
   placeholderSettingsFields: string[];
@@ -259,6 +261,8 @@ export async function getAdminDashboardData(options?: {
       .select({
         inquiryType: inquiries.inquiryType,
         status: inquiries.status,
+        createdAt: inquiries.createdAt,
+        attachmentMediaId: inquiries.attachmentMediaId,
       })
       .from(inquiries),
   ]);
@@ -287,6 +291,10 @@ export async function getAdminDashboardData(options?: {
   const byType = { quote: 0, vendor: 0, career: 0, general: 0 };
   const newByType = { quote: 0, vendor: 0, career: 0, general: 0 };
   let newTotal = 0;
+  let oldUnarchivedCount = 0;
+  let oldUnarchivedWithCvCount = 0;
+  const oldUnarchivedCutoff = new Date();
+  oldUnarchivedCutoff.setUTCFullYear(oldUnarchivedCutoff.getUTCFullYear() - 1);
 
   for (const row of inquiryRows) {
     const t = row.inquiryType;
@@ -295,6 +303,12 @@ export async function getAdminDashboardData(options?: {
       if (row.status === "new") {
         newByType[t] += 1;
         newTotal += 1;
+      }
+      if (row.status !== "archived" && row.createdAt <= oldUnarchivedCutoff) {
+        oldUnarchivedCount += 1;
+        if (row.attachmentMediaId) {
+          oldUnarchivedWithCvCount += 1;
+        }
       }
     }
   }
@@ -478,6 +492,8 @@ export async function getAdminDashboardData(options?: {
       newTotal,
       byType,
       newByType,
+      oldUnarchivedCount,
+      oldUnarchivedWithCvCount,
     },
     incompleteTranslations,
     placeholderSettingsFields,

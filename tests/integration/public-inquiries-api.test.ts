@@ -9,7 +9,11 @@ import { inquiries, rateLimits } from "@/db/schema/ops";
 import { runSeed } from "@/db/seed";
 import type { InquiryAlertEmailPayload } from "@/lib/email/resend";
 import { InquiryValidationError, submitPublicInquiry } from "@/lib/inquiries/submit";
-import { hashClientIp, RateLimitExceededError } from "@/lib/security/rate-limit";
+import {
+  hashClientIp,
+  RateLimitConfigError,
+  RateLimitExceededError,
+} from "@/lib/security/rate-limit";
 import {
   CLOUDFLARE_TEST_SECRET_KEY_ALWAYS_PASS,
   TurnstileVerificationError,
@@ -134,7 +138,7 @@ describe.skipIf(!hasDatabase)("Step 5.1 — Public Inquiry API Integration", () 
         turnstileToken: "valid-turnstile-token",
       },
       {
-        headers: new Headers({ "x-vercel-forwarded-for": clientIp }),
+        headers: new Headers({ "cf-connecting-ip": clientIp }),
         env,
         turnstileFetch,
         emailSender: {
@@ -192,7 +196,7 @@ describe.skipIf(!hasDatabase)("Step 5.1 — Public Inquiry API Integration", () 
         cvFile: { buffer: SYNTHETIC_PDF, originalName: "synthetic-cv.pdf" },
       },
       {
-        headers: new Headers({ "x-vercel-forwarded-for": clientIp }),
+        headers: new Headers({ "cf-connecting-ip": clientIp }),
         env,
         turnstileFetch: makeSuccessTurnstileFetch(),
       },
@@ -239,7 +243,7 @@ describe.skipIf(!hasDatabase)("Step 5.1 — Public Inquiry API Integration", () 
           turnstileToken: "valid-turnstile-token",
         },
         {
-          headers: new Headers({ "x-vercel-forwarded-for": clientIp }),
+          headers: new Headers({ "cf-connecting-ip": clientIp }),
           env,
           turnstileFetch: makeSuccessTurnstileFetch(),
           emailSender: {
@@ -263,7 +267,7 @@ describe.skipIf(!hasDatabase)("Step 5.1 — Public Inquiry API Integration", () 
           turnstileToken: "valid-turnstile-token",
         },
         {
-          headers: new Headers({ "x-vercel-forwarded-for": clientIp }),
+          headers: new Headers({ "cf-connecting-ip": clientIp }),
           env,
           turnstileFetch: makeSuccessTurnstileFetch(),
           emailTimeoutMs: 25,
@@ -302,7 +306,7 @@ describe.skipIf(!hasDatabase)("Step 5.1 — Public Inquiry API Integration", () 
           turnstileToken: "bad-token",
         },
         {
-          headers: new Headers({ "x-vercel-forwarded-for": clientIp }),
+          headers: new Headers({ "cf-connecting-ip": clientIp }),
           env,
           turnstileFetch: makeFailedTurnstileFetch(),
         },
@@ -314,9 +318,9 @@ describe.skipIf(!hasDatabase)("Step 5.1 — Public Inquiry API Integration", () 
     expect(rlRows).toHaveLength(0);
   });
 
-  it("enforces atomic PG rate limit (429) and cannot be bypassed by spoofing X-Forwarded-For / X-Real-IP", async () => {
+  it("enforces atomic PG rate limit (429) and ignores spoofed x-vercel-forwarded-for / X-Forwarded-For / X-Real-IP", async () => {
     const env = makeTestEnv();
-    // No trusted platform header (x-vercel-forwarded-for absent), visitor tries rotating X-Forwarded-For
+    // No trusted Cloudflare header (cf-connecting-ip absent); visitor tries rotating spoofed headers including x-vercel-forwarded-for
     const sharedKey = `inquiry:${hashClientIp(null, env)}`;
     await db.delete(rateLimits).where(eq(rateLimits.key, sharedKey));
     createdRateLimitKeys.push(sharedKey);
@@ -336,6 +340,7 @@ describe.skipIf(!hasDatabase)("Step 5.1 — Public Inquiry API Integration", () 
         },
         {
           headers: new Headers({
+            "x-vercel-forwarded-for": `203.0.113.${i}`,
             "x-forwarded-for": `198.51.100.${i}`,
             "x-real-ip": `198.51.100.${i + 50}`,
           }),
@@ -347,7 +352,7 @@ describe.skipIf(!hasDatabase)("Step 5.1 — Public Inquiry API Integration", () 
       createdInquiryIds.push(res.id);
     }
 
-    // 6th request with a brand-new spoofed X-Forwarded-For MUST STILL get 429!
+    // 6th request with brand-new spoofed x-vercel-forwarded-for & X-Forwarded-For MUST STILL get 429!
     await expect(
       submitPublicInquiry(
         {
@@ -355,12 +360,13 @@ describe.skipIf(!hasDatabase)("Step 5.1 — Public Inquiry API Integration", () 
           locale: "en",
           fullName: "Synthetic Burst 6",
           email: "burst-6@example.invalid",
-          message: "Sixth burst request attempting to bypass rate limit via X-Forwarded-For.",
+          message: "Sixth burst request attempting to bypass rate limit via spoofed headers.",
           consentAccepted: true,
           turnstileToken: "valid-token",
         },
         {
           headers: new Headers({
+            "x-vercel-forwarded-for": "203.0.113.250",
             "x-forwarded-for": "198.51.100.250",
             "x-real-ip": "198.51.100.251",
           }),
@@ -393,6 +399,37 @@ describe.skipIf(!hasDatabase)("Step 5.1 — Public Inquiry API Integration", () 
     createdInquiryIds.push(afterReset.id);
   });
 
+  it("fails closed in production before Turnstile or DB when cf-connecting-ip is missing (even with spoofed x-vercel-forwarded-for)", async () => {
+    const prodEnv = {
+      NODE_ENV: "production",
+      IP_HASH_SALT: TEST_SALT,
+      TURNSTILE_SITE_KEY: "0x4AAAAAAAProdSiteKey0123456789",
+      TURNSTILE_SECRET_KEY: "0x4AAAAAAAProdSecretKey0123456789ABCDEF",
+    } as unknown as NodeJS.ProcessEnv;
+    const turnstileFetch = makeSuccessTurnstileFetch();
+
+    await expect(
+      submitPublicInquiry(
+        {
+          inquiryType: "quote",
+          locale: "en",
+          fullName: "Direct Unproxied Probe",
+          email: "probe@example.invalid",
+          message: "Direct request missing cf-connecting-ip with spoofed x-vercel-forwarded-for.",
+          consentAccepted: true,
+          turnstileToken: "valid-token",
+        },
+        {
+          headers: new Headers({ "x-vercel-forwarded-for": "203.0.113.99" }),
+          env: prodEnv,
+          turnstileFetch,
+        },
+      ),
+    ).rejects.toThrow(RateLimitConfigError);
+
+    expect(turnstileFetch).not.toHaveBeenCalled();
+  });
+
   it("rejects missing PDPL consent, non-PDF / SVG files, > 4 MB files, draft services, and non-career CVs", async () => {
     const env = makeTestEnv();
 
@@ -411,7 +448,7 @@ describe.skipIf(!hasDatabase)("Step 5.1 — Public Inquiry API Integration", () 
           turnstileToken: "valid-token",
         },
         {
-          headers: new Headers({ "x-vercel-forwarded-for": ipConsent }),
+          headers: new Headers({ "cf-connecting-ip": ipConsent }),
           env,
           turnstileFetch: makeSuccessTurnstileFetch(),
         },
@@ -432,7 +469,7 @@ describe.skipIf(!hasDatabase)("Step 5.1 — Public Inquiry API Integration", () 
           turnstileToken: "valid-token",
         },
         {
-          headers: new Headers({ "x-vercel-forwarded-for": ipConsent }),
+          headers: new Headers({ "cf-connecting-ip": ipConsent }),
           env,
           turnstileFetch: makeSuccessTurnstileFetch(),
         },
@@ -458,7 +495,7 @@ describe.skipIf(!hasDatabase)("Step 5.1 — Public Inquiry API Integration", () 
           },
         },
         {
-          headers: new Headers({ "x-vercel-forwarded-for": ipFiles }),
+          headers: new Headers({ "cf-connecting-ip": ipFiles }),
           env,
           turnstileFetch: makeSuccessTurnstileFetch(),
         },
@@ -480,7 +517,7 @@ describe.skipIf(!hasDatabase)("Step 5.1 — Public Inquiry API Integration", () 
           cvFile: { buffer: oversizedPdf, originalName: "huge.pdf" },
         },
         {
-          headers: new Headers({ "x-vercel-forwarded-for": ipFiles }),
+          headers: new Headers({ "cf-connecting-ip": ipFiles }),
           env,
           turnstileFetch: makeSuccessTurnstileFetch(),
         },
@@ -501,7 +538,7 @@ describe.skipIf(!hasDatabase)("Step 5.1 — Public Inquiry API Integration", () 
           cvFile: { buffer: SYNTHETIC_PDF, originalName: "cv.pdf" },
         },
         {
-          headers: new Headers({ "x-vercel-forwarded-for": ipFiles }),
+          headers: new Headers({ "cf-connecting-ip": ipFiles }),
           env,
           turnstileFetch: makeSuccessTurnstileFetch(),
         },

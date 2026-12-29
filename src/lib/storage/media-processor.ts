@@ -1,6 +1,6 @@
 import sharp from "sharp";
 
-/** 4 MB cap for server-proxied uploads (respecting Vercel 4.5 MB request body limit). */
+/** 4 MB cap for server-proxied uploads. */
 export const MAX_PROXY_UPLOAD_BYTES = 4 * 1024 * 1024;
 
 /** 20 MB cap for admin-only presigned PDF uploads. */

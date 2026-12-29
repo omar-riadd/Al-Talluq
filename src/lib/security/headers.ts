@@ -28,9 +28,6 @@ function resolveR2PresignOrigin(env: NodeJS.ProcessEnv): string | null {
 }
 
 function shouldUpgradeInsecureRequests(env: NodeJS.ProcessEnv): boolean {
-  if (env.VERCEL_ENV === "production" || env.VERCEL_ENV === "preview") {
-    return true;
-  }
   if (env.NODE_ENV !== "production" || env.CI === "true") {
     return false;
   }

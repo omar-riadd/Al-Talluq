@@ -47,18 +47,11 @@ export class TurnstileVerificationError extends Error {
 }
 
 /**
- * Returns true for real production runtimes (Vercel production or any non-CI
- * production Node server). Allows official Cloudflare test keys only in dev,
- * Vitest, or CI (`CI=true` without `VERCEL_ENV=production`).
+ * Returns true for real production runtimes (non-CI production Node server).
+ * Allows official Cloudflare test keys only in dev, Vitest, or CI (`CI=true`).
  */
 export function isProductionTurnstileRuntime(env: NodeJS.ProcessEnv = process.env): boolean {
-  if (env.NODE_ENV !== "production") {
-    return false;
-  }
-  if (env.VERCEL_ENV === "production") {
-    return true;
-  }
-  return env.CI !== "true";
+  return env.NODE_ENV === "production" && env.CI !== "true";
 }
 
 export function isCloudflareTestSiteKey(key: string): boolean {

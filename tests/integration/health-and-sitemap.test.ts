@@ -94,7 +94,6 @@ describe.skipIf(!hasDatabase)("Step 5.2 — Health Endpoint, Sitemap & Dynamic S
   it("sitemap strictly includes published slugs, excludes draft/private/future-news/admin, and is empty on preview", async () => {
     const prodEnv = {
       NODE_ENV: "production",
-      VERCEL_ENV: "production",
       SITE_URL: "https://altalluq.om",
     } as unknown as NodeJS.ProcessEnv;
 
@@ -127,8 +126,8 @@ describe.skipIf(!hasDatabase)("Step 5.2 — Health Endpoint, Sitemap & Dynamic S
     // Staging / preview deployment returns empty sitemap
     const previewEntries = await buildSitemapEntries({
       NODE_ENV: "production",
-      VERCEL_ENV: "preview",
-      SITE_URL: "https://preview.altalluq.om",
+      APP_ENV: "staging",
+      SITE_URL: "https://staging.al-talluq.com",
     } as unknown as NodeJS.ProcessEnv);
     expect(previewEntries).toEqual([]);
   });
@@ -146,7 +145,6 @@ describe.skipIf(!hasDatabase)("Step 5.2 — Health Endpoint, Sitemap & Dynamic S
       const updatedSettings = await getPublicSiteSettings();
       const env = {
         NODE_ENV: "production",
-        VERCEL_ENV: "production",
         SITE_URL: "https://altalluq.om",
       } as unknown as NodeJS.ProcessEnv;
 
