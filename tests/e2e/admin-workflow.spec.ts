@@ -282,6 +282,13 @@ test.describe("Step 4.5 — Admin End-to-End Workflow & RBAC", () => {
     const draftRes = await page.goto(`/en/projects/${draftSlug}`);
     expect(draftRes?.status()).toBe(404);
 
+    // Delete the temporary published project through /admin/projects so Next.js public cache revalidates back to 30
+    await page.goto("/admin/projects");
+    const pubRow = page.locator("tr", { hasText: pubSlug });
+    await expect(pubRow).toBeVisible();
+    await pubRow.locator("button").last().click();
+    await expect(pubRow).toHaveCount(0, { timeout: 15_000 });
+
     // 3. Review fake inquiry, download CV via authenticated route, and 1-click PDPL erase
     await page.goto("/admin/inquiries");
     const row = page.getByTestId(`inquiry-row-${fakeInquiry!.id}`);

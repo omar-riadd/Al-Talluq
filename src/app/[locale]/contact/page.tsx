@@ -7,6 +7,9 @@ import {
   getPublicServices,
   getPublicSiteSettings,
 } from "@/lib/queries/public";
+import { resolveTurnstileSiteKey } from "@/lib/security/turnstile";
+
+export const dynamic = "force-dynamic";
 
 export default async function ContactPage({
   params,
@@ -16,6 +19,8 @@ export default async function ContactPage({
   const { locale: rawLocale } = await params;
   const locale: AppLocale = rawLocale === "en" ? "en" : "ar";
   setRequestLocale(locale);
+
+  const turnstileSiteKey = resolveTurnstileSiteKey();
 
   const [tContact, tCommon, settings, services, directionsBlock] = await Promise.all([
     getTranslations("contact"),
@@ -167,7 +172,7 @@ export default async function ContactPage({
           </aside>
 
           <div className="lg:col-span-7">
-            <InquiryForm locale={locale} services={services} />
+            <InquiryForm locale={locale} services={services} turnstileSiteKey={turnstileSiteKey} />
           </div>
         </div>
       </section>

@@ -57,6 +57,39 @@ export default async function PrivacyPolicyPage({
           ) : null}
 
           <div
+            className="border border-line bg-surface p-6 md:p-8"
+            style={{ borderRadius: "var(--theme-radius)" }}
+            data-testid="privacy-processors-section"
+          >
+            <h2 className="font-display text-xl font-bold text-ink">
+              {tPrivacy("processorsTitle")}
+            </h2>
+            <p className="mt-2 text-sm text-ink-muted">{tPrivacy("processorsSubtitle")}</p>
+            <dl className="mt-5 divide-y divide-line text-sm">
+              <div className="py-3 first:pt-0">
+                <dt className="font-semibold text-ink">{tPrivacy("processors.neonTitle")}</dt>
+                <dd className="mt-1 text-ink-muted">{tPrivacy("processors.neonDesc")}</dd>
+              </div>
+              <div className="py-3">
+                <dt className="font-semibold text-ink">{tPrivacy("processors.r2Title")}</dt>
+                <dd className="mt-1 text-ink-muted">{tPrivacy("processors.r2Desc")}</dd>
+              </div>
+              <div className="py-3">
+                <dt className="font-semibold text-ink">{tPrivacy("processors.vercelTitle")}</dt>
+                <dd className="mt-1 text-ink-muted">{tPrivacy("processors.vercelDesc")}</dd>
+              </div>
+              <div className="py-3">
+                <dt className="font-semibold text-ink">{tPrivacy("processors.turnstileTitle")}</dt>
+                <dd className="mt-1 text-ink-muted">{tPrivacy("processors.turnstileDesc")}</dd>
+              </div>
+              <div className="py-3 last:pb-0">
+                <dt className="font-semibold text-ink">{tPrivacy("processors.resendTitle")}</dt>
+                <dd className="mt-1 text-ink-muted">{tPrivacy("processors.resendDesc")}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div
             className="border-s-4 border-accent bg-surface p-6"
             style={{ borderRadius: "var(--theme-radius)" }}
           >

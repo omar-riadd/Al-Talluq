@@ -1,13 +1,15 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslations } from "next-intl";
+import { TurnstileWidget } from "@/components/contact/turnstile-widget";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import type { PublicServiceDTO } from "@/lib/queries/public";
 import {
+  INQUIRY_FIELD_LIMITS,
   inquiryFormSchema,
   MAX_CV_SIZE_BYTES,
   type InquiryFormValues,
@@ -16,19 +18,30 @@ import {
 export interface InquiryFormProps {
   locale: AppLocale;
   services: PublicServiceDTO[];
+  turnstileSiteKey: string;
+}
+
+interface InquiryApiErrorBody {
+  error?: string;
+  code?: string;
+  fieldErrors?: Record<string, string>;
 }
 
 const TABS: Array<InquiryFormValues["inquiryType"]> = ["quote", "vendor", "career"];
 
-export function InquiryForm({ locale, services }: InquiryFormProps) {
+export function InquiryForm({ locale, services, turnstileSiteKey }: InquiryFormProps) {
   const tInquiry = useTranslations("inquiry");
   const tErrors = useTranslations("errors");
   const tContact = useTranslations("contact");
 
   const [activeTab, setActiveTab] = useState<InquiryFormValues["inquiryType"]>("quote");
   const [cvFile, setCvFile] = useState<File | null>(null);
+  const [cvInputKey, setCvInputKey] = useState<number>(0);
   const [cvError, setCvError] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string>("");
+  const [turnstileResetNonce, setTurnstileResetNonce] = useState<number>(0);
   const [submittedNotice, setSubmittedNotice] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const {
     register,
@@ -51,16 +64,33 @@ export function InquiryForm({ locale, services }: InquiryFormProps) {
     },
   });
 
+  const handleTurnstileToken = useCallback((token: string) => {
+    setTurnstileToken(token);
+    if (token) {
+      setSubmitError(null);
+    }
+  }, []);
+
+  const handleTurnstileError = useCallback(() => {
+    setSubmitError(tErrors("turnstileFailed"));
+  }, [tErrors]);
+
   const handleTabChange = (tab: InquiryFormValues["inquiryType"]) => {
     setActiveTab(tab);
     setValue("inquiryType", tab, { shouldValidate: false });
     setSubmittedNotice(null);
+    setSubmitError(null);
     setCvError(null);
+    if (tab !== "career") {
+      setCvFile(null);
+      setCvInputKey((prev) => prev + 1);
+    }
   };
 
   const handleCvChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0] ?? null;
     setCvError(null);
+    setSubmitError(null);
     if (!file) {
       setCvFile(null);
       return;
@@ -89,31 +119,112 @@ export function InquiryForm({ locale, services }: InquiryFormProps) {
       code === "required" ||
       code === "invalidEmail" ||
       code === "invalidPhone" ||
-      code === "consentRequired"
+      code === "consentRequired" ||
+      code === "fieldTooLong"
     ) {
       return tErrors(code);
     }
     return tErrors("genericError");
   };
 
+  const mapServerErrorMessage = (status: number, body: InquiryApiErrorBody | null): string => {
+    const code = body?.code;
+    if (status === 429 || code === "RATE_LIMITED") {
+      return tErrors("rateLimited");
+    }
+    if (code === "TURNSTILE_FAILED" || code === "TURNSTILE_MISCONFIGURED") {
+      return tErrors("turnstileFailed");
+    }
+    if (code === "CONSENT_REQUIRED") {
+      return tErrors("consentRequired");
+    }
+    if (status === 413 || code === "FILE_TOO_LARGE" || code === "PAYLOAD_TOO_LARGE") {
+      return tErrors("fileTooLarge");
+    }
+    if (code === "INVALID_PDF_MAGIC" || code === "EMPTY_FILE" || code === "UNEXPECTED_ATTACHMENT") {
+      return tErrors("invalidFileType");
+    }
+    if (code === "VALIDATION_ERROR" && body?.fieldErrors) {
+      const firstCode = Object.values(body.fieldErrors)[0];
+      return resolveErrorText(firstCode) ?? tErrors("genericError");
+    }
+    return tErrors("genericError");
+  };
+
   const onSubmit = async (values: InquiryFormValues) => {
+    setSubmittedNotice(null);
+    setSubmitError(null);
+
     if (values.inquiryType === "career" && cvError) {
       return;
     }
 
-    // Step 5.1 wires live POST /api/inquiries (Turnstile + PG rate limit + private R2 + Resend).
-    setSubmittedNotice(tContact("previewSubmitted"));
-    reset({
-      ...values,
-      fullName: "",
-      companyName: "",
-      phone: "",
-      email: "",
-      subjectOrCategory: "",
-      message: "",
-      consentAccepted: false,
-    });
-    setCvFile(null);
+    if (!turnstileToken.trim()) {
+      setSubmitError(tErrors("turnstileFailed"));
+      return;
+    }
+
+    const formData = new FormData();
+    formData.set("inquiryType", values.inquiryType);
+    formData.set("locale", locale);
+    formData.set("fullName", values.fullName.trim());
+    if (values.companyName?.trim()) {
+      formData.set("companyName", values.companyName.trim());
+    }
+    if (values.phone?.trim()) {
+      formData.set("phone", values.phone.trim());
+    }
+    if (values.email?.trim()) {
+      formData.set("email", values.email.trim());
+    }
+    if (values.inquiryType === "quote" && values.serviceId?.trim()) {
+      formData.set("serviceId", values.serviceId.trim());
+    }
+    if (values.subjectOrCategory?.trim()) {
+      formData.set("subjectOrCategory", values.subjectOrCategory.trim());
+    }
+    formData.set("message", values.message.trim());
+    formData.set("consentAccepted", values.consentAccepted ? "true" : "false");
+    formData.set("turnstileToken", turnstileToken.trim());
+
+    if (values.inquiryType === "career" && cvFile) {
+      formData.set("cv", cvFile, cvFile.name);
+    }
+
+    try {
+      const response = await fetch("/api/inquiries", {
+        method: "POST",
+        body: formData,
+      });
+
+      const body = (await response.json().catch(() => null)) as InquiryApiErrorBody | null;
+
+      if (!response.ok) {
+        setSubmitError(mapServerErrorMessage(response.status, body));
+        setTurnstileResetNonce((prev) => prev + 1);
+        return;
+      }
+
+      setSubmittedNotice(tInquiry("successMessage"));
+      reset({
+        inquiryType: values.inquiryType,
+        fullName: "",
+        companyName: "",
+        phone: "",
+        email: "",
+        serviceId: "",
+        subjectOrCategory: "",
+        message: "",
+        consentAccepted: false,
+      });
+      setCvFile(null);
+      setCvError(null);
+      setCvInputKey((prev) => prev + 1);
+      setTurnstileResetNonce((prev) => prev + 1);
+    } catch {
+      setSubmitError(tErrors("genericError"));
+      setTurnstileResetNonce((prev) => prev + 1);
+    }
   };
 
   return (
@@ -156,10 +267,21 @@ export function InquiryForm({ locale, services }: InquiryFormProps) {
       {submittedNotice ? (
         <div
           role="status"
+          data-testid="inquiry-success-banner"
           className="mt-6 border-s-4 border-accent bg-surface-alt p-4 text-sm text-ink"
         >
           <p className="font-bold">{tInquiry("successTitle")}</p>
           <p className="mt-1 text-ink-muted">{submittedNotice}</p>
+        </div>
+      ) : null}
+
+      {submitError ? (
+        <div
+          role="alert"
+          data-testid="inquiry-error-banner"
+          className="mt-6 border-s-4 border-red-700 bg-red-50 p-4 text-sm font-medium text-red-900"
+        >
+          {submitError}
         </div>
       ) : null}
 
@@ -172,6 +294,7 @@ export function InquiryForm({ locale, services }: InquiryFormProps) {
             id="inquiry-fullName"
             type="text"
             autoComplete="name"
+            maxLength={INQUIRY_FIELD_LIMITS.fullNameMax}
             {...register("fullName")}
             className="min-h-11 w-full border border-line bg-field px-3.5 py-2 text-sm text-ink"
             style={{ borderRadius: "var(--theme-radius)" }}
@@ -191,10 +314,16 @@ export function InquiryForm({ locale, services }: InquiryFormProps) {
             id="inquiry-companyName"
             type="text"
             autoComplete="organization"
+            maxLength={INQUIRY_FIELD_LIMITS.companyNameMax}
             {...register("companyName")}
             className="min-h-11 w-full border border-line bg-field px-3.5 py-2 text-sm text-ink"
             style={{ borderRadius: "var(--theme-radius)" }}
           />
+          {errors.companyName ? (
+            <p className="text-xs font-medium text-red-700">
+              {resolveErrorText(errors.companyName.message)}
+            </p>
+          ) : null}
         </div>
 
         <div className="space-y-1.5">
@@ -207,6 +336,7 @@ export function InquiryForm({ locale, services }: InquiryFormProps) {
             dir="ltr"
             autoComplete="tel"
             placeholder="+968 9XXXXXXX"
+            maxLength={INQUIRY_FIELD_LIMITS.phoneMax}
             {...register("phone")}
             className="min-h-11 w-full border border-line bg-field px-3.5 py-2 text-start text-sm text-ink"
             style={{ borderRadius: "var(--theme-radius)" }}
@@ -228,6 +358,7 @@ export function InquiryForm({ locale, services }: InquiryFormProps) {
             dir="ltr"
             autoComplete="email"
             placeholder="name@example.com"
+            maxLength={INQUIRY_FIELD_LIMITS.emailMax}
             {...register("email")}
             className="min-h-11 w-full border border-line bg-field px-3.5 py-2 text-start text-sm text-ink"
             style={{ borderRadius: "var(--theme-radius)" }}
@@ -267,10 +398,16 @@ export function InquiryForm({ locale, services }: InquiryFormProps) {
           <input
             id="inquiry-subject"
             type="text"
+            maxLength={INQUIRY_FIELD_LIMITS.subjectOrCategoryMax}
             {...register("subjectOrCategory")}
             className="min-h-11 w-full border border-line bg-field px-3.5 py-2 text-sm text-ink"
             style={{ borderRadius: "var(--theme-radius)" }}
           />
+          {errors.subjectOrCategory ? (
+            <p className="text-xs font-medium text-red-700">
+              {resolveErrorText(errors.subjectOrCategory.message)}
+            </p>
+          ) : null}
         </div>
 
         {activeTab === "career" ? (
@@ -279,6 +416,7 @@ export function InquiryForm({ locale, services }: InquiryFormProps) {
               {tInquiry("labels.cvUpload")}
             </label>
             <input
+              key={cvInputKey}
               id="inquiry-cv"
               type="file"
               accept="application/pdf,.pdf"
@@ -292,7 +430,11 @@ export function InquiryForm({ locale, services }: InquiryFormProps) {
                 ? `${cvFile.name} (${Math.ceil(cvFile.size / 1024)} KB)`
                 : tInquiry("labels.cvHint")}
             </p>
-            {cvError ? <p className="text-xs font-medium text-red-700">{cvError}</p> : null}
+            {cvError ? (
+              <p data-testid="career-cv-error" className="text-xs font-medium text-red-700">
+                {cvError}
+              </p>
+            ) : null}
           </div>
         ) : null}
 
@@ -303,6 +445,7 @@ export function InquiryForm({ locale, services }: InquiryFormProps) {
           <textarea
             id="inquiry-message"
             rows={5}
+            maxLength={INQUIRY_FIELD_LIMITS.messageMax}
             {...register("message")}
             className="w-full border border-line bg-field px-3.5 py-2.5 text-sm text-ink"
             style={{ borderRadius: "var(--theme-radius)" }}
@@ -335,10 +478,21 @@ export function InquiryForm({ locale, services }: InquiryFormProps) {
             </span>
           </label>
           {errors.consentAccepted ? (
-            <p className="text-xs font-medium text-red-700">
+            <p data-testid="pdpl-consent-error" className="text-xs font-medium text-red-700">
               {resolveErrorText(errors.consentAccepted.message)}
             </p>
           ) : null}
+        </div>
+
+        {/* Cloudflare Turnstile Anti-Spam Verification */}
+        <div className="space-y-1.5 sm:col-span-2">
+          <TurnstileWidget
+            siteKey={turnstileSiteKey}
+            locale={locale}
+            resetNonce={turnstileResetNonce}
+            onToken={handleTurnstileToken}
+            onError={handleTurnstileError}
+          />
         </div>
 
         <div className="sm:col-span-2">

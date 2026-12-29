@@ -217,7 +217,7 @@
 
 ## Milestone 5 — Inquiries, Security Hardening, SEO & Automated Guards
 
-- [ ] **Step 5.1 — Public Inquiry API (`POST /api/inquiries`), Turnstile, PG Rate Limiting & Resend**
+- [x] **Step 5.1 — Public Inquiry API (`POST /api/inquiries`), Turnstile, PG Rate Limiting & Resend** (done: 2026-12-29)
   - **Goal:** Wire the 3-tab public contact form with production-grade spam, upload, PDPL, and notification handling.
   - **Actions:**
     - Implement `POST /api/inquiries` Route Handler:
