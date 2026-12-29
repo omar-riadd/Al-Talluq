@@ -67,45 +67,54 @@ Step-by-step guide for configuring the client's **Windows PC** (remotely via Any
 
 ---
 
-## Phase 2 — Prepare the Client's Windows PC (via AnyDesk)
+## Phase 2 — Prepare & Harden the Client's Windows PC (via AnyDesk)
 
-### 2.1 Prevent Sleep & Unexpected Offline Time
-Open **PowerShell (Run as Administrator)**:
-```powershell
-# Disable sleep, hibernation, and disk spindown while plugged in
-powercfg /change standby-timeout-ac 0
-powercfg /change hibernate-timeout-ac 0
-powercfg /change disk-timeout-ac 0
-powercfg /h off
-```
-Also:
-- Connect the PC via **Ethernet** (preferable over Wi-Fi) and a **UPS** if available.
-- Set Windows Update **Active Hours** and configure automatic restart behavior so updates don't leave the app stopped (Windows Services below auto-start after reboot).
+### 2.0 Securing AnyDesk (Before & After Remote Setup)
+AnyDesk provides full desktop access to the host PC and **must be locked down before setup and disabled afterward**:
 
-### 2.2 Install Prerequisites
-Install via `winget` in **PowerShell (Administrator)** (or official installers):
+**Before starting remote setup (ask the client to configure in AnyDesk → Settings → Security):**
+1. **Interactive access only during setup (recommended):** Have the client accept each session interactively rather than leaving permanent unattended access enabled. If temporary unattended access is needed across reboots during installation, set a **unique 20+ character random password** (never reuse any account password) and store it only in your password manager.
+2. **Access Control List (ACL) whitelist:** Enable **Access Control List** and add **only your single AnyDesk ID** so no other AnyDesk ID can even request a connection.
+3. **Disable unnecessary permissions:** Disable clipboard file auto-sync when not needed, and disable AnyDesk Discovery (`Settings → Security → Discovery: OFF`).
+4. **Never paste secrets over chat or leave them in Notepad:** Transfer `.env.production.local` / `.env.backup.local` securely and verify ACLs immediately via `setup-host.ps1`.
+
+**Immediately after deployment & reboot verification finish (mandatory sign-off step):**
+1. Open AnyDesk → **Settings → Security → Unattended Access** → **DISABLE unattended access** and **clear any saved password**.
+2. Clear the **Access Control List** (or leave only interactive prompt mode) and disable **Start AnyDesk with Windows** (`services.msc` → set `AnyDesk Service` to **Disabled** and stop it, or uninstall AnyDesk completely if ongoing remote support is not required).
+3. Verify `Get-Service AnyDesk* -ErrorAction SilentlyContinue` shows **Stopped / Disabled** (or uninstalled). Future maintenance can be done on-demand with the client's explicit interactive click.
+
+### 2.1 Prevent Sleep & Install Prerequisites
+Open **PowerShell (Run as Administrator)** and install the required tools via `winget`:
 ```powershell
-winget install -e --id OpenJS.NodeJS.LTS      # Ensure Node.js 24 LTS
-winget install -e --id Git.Git
-winget install -e --id PostgreSQL.PostgreSQL.17
-winget install -e --id Cloudflare.cloudflared
-winget install -e --id NSSM.NSSM              # Runs Next.js cleanly as a Windows Service
+winget install --exact --id OpenJS.NodeJS.LTS         # Ensure Node.js 24 LTS
+winget install --exact --id Git.Git
+winget install --exact --id PostgreSQL.PostgreSQL.17  # Add C:\Program Files\PostgreSQL\17\bin to System PATH
+winget install --exact --id Cloudflare.cloudflared
+winget install --exact --id NSSM.NSSM                 # Runs Next.js cleanly as a Windows Service
+winget install --exact --id FiloSottile.age           # Authenticated ChaCha20-Poly1305 backup encryption
+winget install --exact --id Amazon.AWSCLI             # Uploads encrypted backups to Cloudflare R2 EU
 ```
-Close and reopen PowerShell, then enable the exact pinned `pnpm` version:
+Close and reopen PowerShell (so `PATH` updates take effect), then enable the exact pinned `pnpm` version:
 ```powershell
 node -v          # Verify v24.x
 corepack enable
 corepack prepare pnpm@10.34.6 --activate
 pnpm -v          # Verify 10.34.6
 ```
+Also:
+- Connect the PC via **Ethernet** (preferable over Wi-Fi) and a **UPS** if available.
+- Set Windows Update **Active Hours** so updates do not interrupt business hours. Power policy (`powercfg`) is configured automatically by `scripts/windows/setup-host.ps1` in Phase 3.4.
 
-### 2.3 Create the PostgreSQL Database & Least-Privilege User
-Open `psql` (or pgAdmin) as `postgres` and create a dedicated role + database:
+### 2.2 Create the PostgreSQL Database & Enforce Localhost-Only Binding
+Open `psql` (or pgAdmin) as `postgres` and create a dedicated non-superuser role + database:
 ```sql
 CREATE USER altalluq_app WITH PASSWORD 'REPLACE_WITH_STRONG_DB_PASSWORD';
 CREATE DATABASE altalluq_prod OWNER altalluq_app ENCODING 'UTF8';
 ```
-Keep PostgreSQL listening on `127.0.0.1:5432` only (never expose port `5432` to the LAN/internet).
+Confirm PostgreSQL is **strictly localhost-only**:
+1. In `C:\Program Files\PostgreSQL\17\data\postgresql.conf`, keep `listen_addresses = 'localhost'` (never `'*'` or `'0.0.0.0'`).
+2. Confirm Windows Defender Firewall has **no inbound allow rules** for TCP port `5432` or TCP port `3000`.
+3. `scripts/windows/setup-host.ps1` automatically audits both `postgresql.conf` and live TCP sockets (`Get-NetTCPConnection -LocalPort 5432`) and fails closed if any non-loopback listener exists.
 
 ---
 
@@ -129,11 +138,11 @@ node -e "console.log('BETTER_AUTH_SECRET=' + require('crypto').randomBytes(32).t
 node -e "console.log('IP_HASH_SALT=' + require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-Create `C:\srv\altalluq\.env.production.local` (never commit this file):
+Create `C:\srv\altalluq\.env.production.local` (never commit this file; `setup-host.ps1` locks its NTFS ACL to `SYSTEM`, `Administrators`, and `NT SERVICE\AlTalluqWeb` read-only):
 ```env
 NODE_ENV="production"
 
-# Local PostgreSQL on the Windows PC
+# Local PostgreSQL on the Windows PC (localhost only)
 DATABASE_URL="postgresql://altalluq_app:REPLACE_WITH_STRONG_DB_PASSWORD@127.0.0.1:5432/altalluq_prod"
 DATABASE_URL_DIRECT="postgresql://altalluq_app:REPLACE_WITH_STRONG_DB_PASSWORD@127.0.0.1:5432/altalluq_prod"
 
@@ -147,7 +156,7 @@ ALLOW_INDEXING="true"
 BETTER_AUTH_SECRET="PASTE_32_BYTE_BASE64_SECRET"
 IP_HASH_SALT="PASTE_32_BYTE_HEX_SALT"
 
-# Cloudflare Tunnel client IP header (already allow-listed in src/lib/security/rate-limit.ts)
+# Cloudflare Tunnel client IP header (strictly enforced in src/lib/security/rate-limit.ts)
 TRUSTED_CLIENT_IP_HEADER="cf-connecting-ip"
 
 # Cloudflare R2 (EU jurisdiction)
@@ -168,19 +177,32 @@ TURNSTILE_SITE_KEY="YOUR_LIVE_TURNSTILE_SITE_KEY"
 TURNSTILE_SECRET_KEY="YOUR_LIVE_TURNSTILE_SECRET_KEY"
 ```
 
-### 3.3 Migrate Database, Load Curated Data & Bootstrap First Admin
-Option 1 — **Recommended (keeps all Step 6.2 curated content):** Dump `altalluq_dev` from your dev machine (excluding `media_assets` / `gallery_items` local URLs, or re-uploading media in Step 3.5 below) and restore into `altalluq_prod`.
-
-Option 2 — Fresh schema + seed:
+### 3.3 Migrate Database, Load Allow-Listed Curated Content & Bootstrap First Admin
+First, run Drizzle migrations into the empty `altalluq_prod` database:
 ```powershell
-# Load env vars from .env.production.local into current PowerShell session, or pass explicitly
+$env:DATABASE_URL="postgresql://altalluq_app:REPLACE_WITH_STRONG_DB_PASSWORD@127.0.0.1:5432/altalluq_prod"
+$env:DATABASE_URL_DIRECT=$env:DATABASE_URL
 pnpm db:migrate
+```
+
+**Option 1 — Recommended (loads all Step 6.2 curated CMS text/relations cleanly):**
+On your dev machine, generate an **explicitly allow-listed** CMS SQL export using [`scripts/export-curated-content.sh`](../scripts/export-curated-content.sh) (exports ONLY the 13 public CMS tables in FK topological order; NEVER exports `user`, `session`, `account`, `verification`, `two_factor`, `inquiries`, CVs, `rate_limit(s)`, `audit_logs`, or `/api/media/local/*` URLs; fails closed if any CMS table references `user` or if the target DB is non-empty):
+```bash
+./scripts/export-curated-content.sh ./altalluq-cms-export.sql "postgresql://omar@/altalluq_dev?host=/var/run/postgresql"
+```
+Transfer `altalluq-cms-export.sql` to the Windows PC and import it as `altalluq_app` (non-superuser):
+```powershell
+psql $env:DATABASE_URL -v ON_ERROR_STOP=1 -f C:\temp\altalluq-cms-export.sql
+Remove-Item C:\temp\altalluq-cms-export.sql -Force
+```
+
+**Option 2 — Fresh baseline seed (if not importing curated dev content):**
+```powershell
 pnpm db:seed
 ```
 
 Create the initial production `admin` account (never store credentials in git):
 ```powershell
-$env:DATABASE_URL="postgresql://altalluq_app:REPLACE_WITH_STRONG_DB_PASSWORD@127.0.0.1:5432/altalluq_prod"
 $env:BETTER_AUTH_SECRET="PASTE_32_BYTE_BASE64_SECRET"
 $env:BETTER_AUTH_URL="https://al-talluq.com"
 $env:SEED_ADMIN_EMAIL="admin@al-talluq.com"
@@ -189,38 +211,36 @@ $env:SEED_ADMIN_NAME="Al-Ta'lluq Administrator"
 pnpm seed:admin
 ```
 
-### 3.4 Build & Install Auto-Starting Windows Services
+### 3.4 Build, Harden Host & Install Auto-Starting Windows Services
 Build the production bundle:
 ```powershell
 cd C:\srv\altalluq
 pnpm build
 ```
 
-Install **Next.js** as an auto-starting Windows Service using **NSSM** (PowerShell Administrator):
+Run [`scripts/windows/setup-host.ps1`](../scripts/windows/setup-host.ps1) in **PowerShell (Administrator)**. This script automatically:
+- Disables sleep, hibernation, and AC disk spindown (`powercfg`)
+- Audits PostgreSQL for **localhost-only binding** (`127.0.0.1`/`::1`) and `Automatic` startup
+- Installs `AlTalluqWeb` via NSSM running `node.exe` directly under the **low-privilege Windows Virtual Service Account `NT SERVICE\AlTalluqWeb`** (NOT `LocalSystem`, NOT `Administrator`), with `DependOnService` on PostgreSQL, `SERVICE_AUTO_START`, and crash auto-restart
+- Locks NTFS ACLs (`icacls`): read/execute only on app code, modify only on `logs/`, `tmp/`, `.next/cache/`, and restricts `.env.production.local` strictly to `SYSTEM`, `Administrators`, and `NT SERVICE\AlTalluqWeb` (read-only)
+- Probes `http://127.0.0.1:3000/api/health` and confirms port `3000` binds strictly to `127.0.0.1`
+
 ```powershell
-$pnpmPath = (Get-Command pnpm.cmd).Source
-nssm install AlTalluqWeb $pnpmPath "start -H 127.0.0.1 -p 3000"
-nssm set AlTalluqWeb AppDirectory C:\srv\altalluq
-nssm set AlTalluqWeb AppStdout C:\srv\altalluq\logs\stdout.log
-nssm set AlTalluqWeb AppStderr C:\srv\altalluq\logs\stderr.log
-nssm set AlTalluqWeb AppRotateFiles 1
-nssm set AlTalluqWeb AppRotateBytes 10485760
-nssm set AlTalluqWeb Start SERVICE_AUTO_START
-mkdir C:\srv\altalluq\logs -Force
-nssm start AlTalluqWeb
+powershell -ExecutionPolicy Bypass -File C:\srv\altalluq\scripts\windows\setup-host.ps1
 ```
 
-Verify locally on the Windows PC before opening the tunnel:
-```powershell
-Invoke-WebRequest http://127.0.0.1:3000/api/health
-```
-Expected: HTTP `200` with `{"status":"ok","database":"connected",...}`.
-
-Install & start the **Cloudflare Tunnel** Windows Service (PowerShell Administrator):
+Next, install & start the **Cloudflare Tunnel** Windows Service (PowerShell Administrator):
 ```powershell
 cloudflared service install <YOUR_CLOUDFLARE_TUNNEL_TOKEN>
 ```
-Verify `https://al-talluq.com/api/health` returns HTTP `200` from an external device.
+
+**Mandatory Reboot Auto-Start Verification (All 3 Services):**
+1. Reboot the Windows PC (`Restart-Computer`).
+2. After Windows boots back up (without manually starting anything), open PowerShell (Administrator) and run the audit mode:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File C:\srv\altalluq\scripts\windows\setup-host.ps1 -VerifyOnly -RequireCloudflared -RequireBackupTools
+   ```
+3. Confirm ALL THREE services (`AlTalluqWeb`, `postgresql-x64-17`, and `cloudflared`) report `StartMode = Auto` and `State = Running`, `AlTalluqWeb` runs as `NT SERVICE\AlTalluqWeb`, and `https://al-talluq.com/api/health` returns HTTP `200` from an external device.
 
 ### 3.5 Upload Media to Real R2 EU & Enroll Admin 2FA
 1. Open `https://al-talluq.com/admin/login`, sign in, and complete mandatory **TOTP 2FA** at `/admin/2fa` (store backup codes securely offline).
@@ -237,27 +257,67 @@ In Cloudflare Dashboard → `al-talluq.com` → **Security → WAF → Rate limi
 - Add a rule protecting `/api/inquiries` and `/api/auth/` (e.g., max `20` requests per `10` seconds per IP → Block/Managed Challenge) as Layer 1 edge defense in front of our PostgreSQL rate limiter.
 
 ### 4.2 Daily Authenticated-Encrypted `pg_dump` Backup (`age`) to Private R2 Bucket
-Generate an `age` keypair **off the client PC** (`age-keygen -o altalluq-backup-identity.txt`). Store the **private identity key (`AGE-SECRET-KEY-...`) strictly off the client PC** (password manager / encrypted offline media); place **only the public recipient key (`age1...`)** on the client Windows PC.
+1. **Generate the `age` keypair strictly OFF the client PC** (on your admin workstation or offline device):
+   ```bash
+   age-keygen -o altalluq-backup-identity.txt
+   ```
+   - Store the **private identity key (`AGE-SECRET-KEY-1...`) strictly OFF the client PC** (password manager + encrypted offline backup).
+   - Copy **ONLY the public recipient key (`age1...`)** to the client PC.
 
-Schedule a daily Windows Task Scheduler job (e.g. `03:00` Asia/Muscat) running `scripts/windows/backup-db.ps1` (Workstream 2):
-1. Runs `pg_dump --format=custom --compress=9` against `altalluq_prod`.
-2. Encrypts the dump using **`age`** (ChaCha20-Poly1305 authenticated encryption with tamper detection) to the public recipient key (`age1...`), then deletes the plaintext dump in a `finally` block.
-3. Uploads the `.dump.age` archive to `s3://altalluq-backups-eu/daily/` targeting `https://<R2_ACCOUNT_ID>.eu.r2.cloudflarestorage.com`. Confirm the R2 Object Lifecycle Rule `expire-daily-backups-30d` (Phase 1.2) is **Enabled** so backups expire automatically after **30 days**.
-4. **Restore drill (Step 7.3):** Run `scripts/windows/restore-drill.ps1`, supplying the off-PC `age` decryption key as input, to decrypt and `pg_restore` into temporary local database `altalluq_restore_test`, verify row counts, then drop `altalluq_restore_test`.
+2. **Create `C:\srv\altalluq\.env.backup.local`** (separate from `.env.production.local` so the web app account `NT SERVICE\AlTalluqWeb` cannot access backup credentials; re-run `setup-host.ps1` or `icacls` to lock it strictly to `SYSTEM` and `Administrators`):
+   ```env
+   BACKUP_DATABASE_URL="postgresql://altalluq_app:REPLACE_WITH_STRONG_DB_PASSWORD@127.0.0.1:5432/altalluq_prod"
+   BACKUP_AGE_PUBLIC_KEY="age1REPLACE_WITH_PUBLIC_RECIPIENT_KEY_ONLY"
+   BACKUP_R2_ACCOUNT_ID="YOUR_CLOUDFLARE_ACCOUNT_ID"
+   BACKUP_R2_ACCESS_KEY_ID="YOUR_BACKUPS_ONLY_R2_ACCESS_KEY_ID"
+   BACKUP_R2_SECRET_ACCESS_KEY="YOUR_BACKUPS_ONLY_R2_SECRET_ACCESS_KEY"
+   BACKUP_R2_BUCKET="altalluq-backups-eu"
+   BACKUP_R2_PREFIX="daily"
+   ```
+   > [`scripts/windows/backup-db.ps1`](../scripts/windows/backup-db.ps1) fails closed if `BACKUP_AGE_PUBLIC_KEY` ever contains `AGE-SECRET-KEY-`.
 
-### 4.3 PDPL Retention Schedule & Post-Restore Erasure Re-Application (Matches `/privacy` v1.1)
-- **30-day backup expiry:** Enforced automatically by the `altalluq-backups-eu` Object Lifecycle Rule (Phase 1.2).
+3. **Test one manual backup and register the daily Windows Task Scheduler job (`03:00` local time under `SYSTEM`):**
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File C:\srv\altalluq\scripts\windows\backup-db.ps1
+
+   $action  = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -File C:\srv\altalluq\scripts\windows\backup-db.ps1"
+   $trigger = New-ScheduledTaskTrigger -Daily -At 03:00
+   $principal = New-ScheduledTaskPrincipal -UserId "NT AUTHORITY\SYSTEM" -LogonType ServiceAccount -RunLevel Highest
+   $settings  = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 1)
+   Register-ScheduledTask -TaskName "AlTalluqDailyBackup" -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force
+   ```
+   Confirm the `altalluq-backups-eu` Object Lifecycle Rule `expire-daily-backups-30d` (Phase 1.2) is **Enabled** on prefix `daily/` so encrypted archives expire automatically after **30 days**.
+
+4. **Non-Destructive Restore Drill & Tamper Detection Check (Step 7.3):**
+   Run [`scripts/windows/restore-drill.ps1`](../scripts/windows/restore-drill.ps1), supplying your off-PC `age` identity key ONLY for the duration of the drill (either `-IdentityFile` from removable media, or omit `-IdentityFile` to paste interactively into a masked prompt that is zero-overwritten and deleted in `finally`):
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File C:\srv\altalluq\scripts\windows\restore-drill.ps1 `
+     -AdminDatabaseUrl "postgresql://postgres:POSTGRES_SUPERUSER_PASS@127.0.0.1:5432/postgres"
+   ```
+   The drill script:
+   - Downloads the newest `daily/altalluq-*.dump.age` from R2 EU
+   - Runs a **1-byte tamper self-test** asserting `age --decrypt` fails closed on modified ciphertext
+   - Decrypts and runs `pg_restore --exit-on-error` into temporary DB `altalluq_restore_test` (refuses to touch `altalluq_prod`)
+   - Optionally re-applies off-PC PDPL erasure tombstones (`-ErasureLedgerBucket <bucket>`)
+   - Verifies table row counts and drops `altalluq_restore_test` + temp files in `finally`
+
+### 4.3 PDPL Retention Schedule & Off-PC Post-Restore Erasure Ledger (Matches `/privacy` v1.1)
+- **30-day backup expiry:** Enforced automatically by the `altalluq-backups-eu` Object Lifecycle Rule (`daily/` prefix, Phase 1.2).
 - **12-month archived Career CV purge (implemented in `/admin/inquiries`):** Admin runs the built-in 12-month archived CV purge button on a monthly cadence (deletes private R2 CV objects first, then clears DB metadata).
-- **Quote, Vendor & General inquiry retention (proposed 24 months — pending client approval):** Admin reviews archived inquiries older than the approved retention window on a quarterly/monthly cadence and removes them via 1-click PDPL Erasure in `/admin/inquiries` (unless longer retention is required by Omani commercial/tax law).
-- **Re-applying erasures after any restore:** Whenever an admin executes 1-click PDPL Erasure, record the PII-free erased inquiry UUID + UTC timestamp in a separate append-only log stored **outside** the database dump (e.g., an encrypted admin ledger). If a backup from the last 30 days is ever restored, re-run PDPL Erasure for every inquiry UUID erased after the backup timestamp **before** restarting `cloudflared`.
+- **Old unarchived inquiries visibility (implemented in `/admin` & `/admin/inquiries`):** Inquiries left unarchived for >12 months (`status != 'archived' AND created_at <= NOW() - 12 months`) are highlighted with an amber alert banner on `/admin` Dashboard, a dedicated `Old Unarchived >12m` filter in `/admin/inquiries`, and an inline row badge so records cannot silently stay unarchived forever.
+- **Quote, Vendor & General inquiry retention (proposed 24 months archived + hard cap from `created_at` — pending client approval):** Admin reviews archived inquiries older than the approved retention window and removes them via 1-click PDPL Erasure in `/admin/inquiries` (unless longer retention is required by Omani commercial/tax law).
+- **Automatic Off-PC PDPL Erasure Ledger (Proposed design for Workstream 2 approval):**
+  - Instead of relying on a manual spreadsheet, `eraseAdminInquiryPdpl()` in [`src/lib/admin/inquiries-service.ts`](../src/lib/admin/inquiries-service.ts) will automatically write a tiny (~120-byte), **PII-free** per-UUID JSON tombstone object to **Cloudflare R2 EU** (`altalluq-private-eu`, key `pdpl-erasures/<inquiryId>.json`, containing ONLY `{ "inquiryId": "<uuid>", "attachmentMediaId": "<uuid>|null", "erasedAt": "<iso8601>" }`) **before** committing the DB delete — failing closed if R2 write fails so no erasure can ever occur without an off-PC tombstone.
+  - Because each tombstone has its own UUID key, concurrent erasures have zero read-modify-write races, it survives complete client-PC disk loss (stored in R2 EU off the PC), and `scripts/windows/restore-drill.ps1` (and production recovery) automatically syncs `pdpl-erasures/*.json` and re-applies `DELETE FROM inquiries` + private `media_assets` + `audit_logs` redaction **before** bringing `cloudflared` back online.
 
 ---
 
-## Phase 5 — Final Pre-Launch Verification (Step 7.2 / 7.3)
+## Phase 5 — Final Pre-Launch Verification (Step 7.2 / 7.3) & AnyDesk Teardown
 
-Run the strictly read-only release gate against `https://al-talluq.com` (from the Windows PC or a machine with read-only DB access + production env vars loaded):
-```powershell
-$env:PLAYWRIGHT_BASE_URL="https://al-talluq.com"
-pnpm test:release-gate
-```
-Launch only when `pnpm test:release-gate` exits `0` (zero placeholders, zero local media URLs, live R2/Turnstile/Resend keys, indexable `/ar` & `/en`, healthy `/api/health`).
+1. Run the strictly read-only release gate against `https://al-talluq.com` (from the Windows PC or a machine with read-only DB access + production env vars loaded):
+   ```powershell
+   $env:PLAYWRIGHT_BASE_URL="https://al-talluq.com"
+   pnpm test:release-gate
+   ```
+   Launch only when `pnpm test:release-gate` exits `0` (zero placeholders, zero local media URLs, live R2/Turnstile/Resend keys, indexable `/ar` & `/en`, healthy `/api/health`).
+2. Complete the **AnyDesk post-setup lockout** in **Phase 2.0** (disable unattended access, clear saved password/ACL, disable/stop `AnyDesk Service` or uninstall AnyDesk).
