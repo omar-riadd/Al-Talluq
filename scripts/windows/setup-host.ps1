@@ -298,6 +298,13 @@ function Install-OrUpdateWebService([string]$TargetAppDir, [string]$SvcName, [st
   if (-not (Test-Path -LiteralPath $envFile)) {
     throw "Missing $envFile. Create .env.production.local BEFORE running pnpm build and setup-host.ps1."
   }
+  if ((Get-Content -LiteralPath $envFile -Encoding UTF8 | Where-Object { $_ -match '^\s*CI\s*=\s*\S+' }).Count -gt 0) {
+    throw "SECURITY FAILURE: $envFile sets CI=... Unset CI in production because CI=true disables fail-closed rate limiting, R2 enforcement, and Turnstile."
+  }
+  $machineCi = [System.Environment]::GetEnvironmentVariable("CI", "Machine")
+  if ($machineCi -and $machineCi.Trim().Length -gt 0) {
+    throw "SECURITY FAILURE: Windows Machine environment variable 'CI' is set. Remove it before running production."
+  }
   if (-not (Test-Path -LiteralPath $buildIdFile)) {
     throw "Missing $buildIdFile. Run 'pnpm build' inside $TargetAppDir first."
   }

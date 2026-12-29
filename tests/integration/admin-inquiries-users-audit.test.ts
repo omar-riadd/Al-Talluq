@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
 import { hashPassword } from "better-auth/crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -29,13 +31,20 @@ import {
 } from "@/lib/admin/users-service";
 import { auth } from "@/lib/auth";
 import { AuthError, requireAuth } from "@/lib/auth-guard";
-import { deleteStorageObject, getStorageObjectBuffer, putStorageObject } from "@/lib/storage/r2";
+import {
+  buildErasureTombstoneKey,
+  deleteStorageObject,
+  getStorageObjectBuffer,
+  putErasureTombstone,
+  putStorageObject,
+} from "@/lib/storage/r2";
 
 const hasDatabase = Boolean(process.env.DATABASE_URL);
 const runId = crypto.randomBytes(5).toString("hex");
 const createdUserIds: string[] = [];
 const createdInquiryIds: string[] = [];
 const createdMediaIds: string[] = [];
+const createdTombstoneKeys: string[] = [];
 const deactivatedPreexistingAdminIds: string[] = [];
 
 async function createSeededStaff(params: {
@@ -188,6 +197,10 @@ describe.skipIf(!hasDatabase)(
         await db.delete(account).where(inArray(account.userId, createdUserIds));
         await db.delete(user).where(inArray(user.id, createdUserIds));
       }
+      for (const tombstoneKey of createdTombstoneKeys) {
+        const localPath = path.resolve(process.cwd(), ".local-storage", "private", tombstoneKey);
+        await fs.unlink(localPath).catch(() => {});
+      }
       await db.delete(rateLimit);
     });
 
@@ -250,9 +263,9 @@ describe.skipIf(!hasDatabase)(
     });
 
     // -----------------------------------------------------------------
-    // 2. Addition #1 & #2 — Erasure fails safely on R2 error (retryable) AND scrubs notes & earlier audit entries
+    // 2. Addition #1 & #2 — Tombstone-first PDPL erasure fails safely on R2 error AND scrubs notes & earlier audit entries
     // -----------------------------------------------------------------
-    it("aborts PDPL erasure if R2 deletion fails (safe retry) and scrubs notes & earlier audit entries on success", async () => {
+    it("writes off-PC erasure tombstone before CV delete & DB commit, fails safely on R2 error, and scrubs PII", async () => {
       const cv = await createFakePrivateCv();
       const fakePiiEmail = `erasure-subject-${runId}@example.invalid`;
       const inq = await createFakeInquiry({
@@ -285,15 +298,37 @@ describe.skipIf(!hasDatabase)(
         { status: 403 },
       );
 
-      // Simulate R2 storage failure -> MUST throw StorageDeletionError and preserve DB rows for safe retry
+      // Simulate tombstone write failure -> MUST abort BEFORE deleting CV or touching DB
+      let deleteCalledWhenTombstoneFailed = false;
       await expect(
         eraseAdminInquiryPdpl(inq.id, {
           headers: adminAHeaders,
+          writeTombstone: async () => {
+            throw new Error("Simulated R2 tombstone write outage");
+          },
           deleteObject: async () => {
+            deleteCalledWhenTombstoneFailed = true;
+          },
+        }),
+      ).rejects.toBeInstanceOf(StorageDeletionError);
+      expect(deleteCalledWhenTombstoneFailed).toBe(false);
+
+      // Simulate R2 CV deletion failure -> MUST throw StorageDeletionError and preserve DB rows for safe retry
+      const failSteps: string[] = [];
+      await expect(
+        eraseAdminInquiryPdpl(inq.id, {
+          headers: adminAHeaders,
+          writeTombstone: async (t) => {
+            failSteps.push("tombstone");
+            return { storageKey: buildErasureTombstoneKey(t) };
+          },
+          deleteObject: async () => {
+            failSteps.push("delete_cv");
             throw new Error("Simulated R2 outage");
           },
         }),
       ).rejects.toBeInstanceOf(StorageDeletionError);
+      expect(failSteps).toEqual(["tombstone", "delete_cv"]);
 
       // Inquiry and media asset MUST still exist so retry is safe
       const [stillThere] = await db.select().from(inquiries).where(eq(inquiries.id, inq.id));
@@ -301,9 +336,42 @@ describe.skipIf(!hasDatabase)(
       const [cvStillThere] = await db.select().from(mediaAssets).where(eq(mediaAssets.id, cv.id));
       expect(cvStillThere).toBeDefined();
 
-      // Now retry with real storage deleter -> succeeds
-      const erased = await eraseAdminInquiryPdpl(inq.id, { headers: adminAHeaders });
+      // Now retry with real storage adapters while recording exact call order
+      const successSteps: string[] = [];
+      const expectedKey = `pdpl-erasures/inquiry-${inq.id.toLowerCase()}.json`;
+      createdTombstoneKeys.push(expectedKey);
+
+      const erased = await eraseAdminInquiryPdpl(inq.id, {
+        headers: adminAHeaders,
+        writeTombstone: async (tombstone) => {
+          successSteps.push("tombstone");
+          return putErasureTombstone(tombstone);
+        },
+        deleteObject: async (params) => {
+          successSteps.push("delete_cv");
+          return deleteStorageObject(params);
+        },
+      });
       expect(erased).toEqual({ erasedInquiryId: inq.id, deletedAttachment: true });
+      expect(successSteps).toEqual(["tombstone", "delete_cv"]);
+
+      // Verify written off-PC tombstone JSON exists and contains strictly PII-free metadata
+      const tombstoneRaw = await fs.readFile(
+        path.resolve(process.cwd(), ".local-storage", "private", expectedKey),
+        "utf8",
+      );
+      expect(tombstoneRaw).not.toContain(fakePiiEmail);
+      expect(tombstoneRaw).not.toContain("Erasure Subject");
+      const tombstoneJson = JSON.parse(tombstoneRaw) as Record<string, unknown>;
+      expect(Object.keys(tombstoneJson).sort()).toEqual([
+        "attachmentMediaId",
+        "erasedAt",
+        "inquiryId",
+        "kind",
+      ]);
+      expect(tombstoneJson.kind).toBe("inquiry_erasure");
+      expect(tombstoneJson.inquiryId).toBe(inq.id.toLowerCase());
+      expect(tombstoneJson.attachmentMediaId).toBe(cv.id.toLowerCase());
 
       // Inquiry & CV DB rows + R2 object are gone
       const [goneInq] = await db.select().from(inquiries).where(eq(inquiries.id, inq.id));
@@ -335,9 +403,9 @@ describe.skipIf(!hasDatabase)(
     });
 
     // -----------------------------------------------------------------
-    // 3. Addition #1 & #3 — 12-Month Archived CV Purge counts from archivedAt & fails safely on R2 error
+    // 3. Addition #1 & #3 — 12-Month Archived CV Purge writes tombstones first & fails safely on R2 error
     // -----------------------------------------------------------------
-    it("counts 12-month purge strictly from archivedAt, aborts safely on R2 failure, and purges on retry", async () => {
+    it("counts 12-month purge strictly from archivedAt, writes cv_purge tombstones before CV delete, and fails safely on R2 error", async () => {
       const now = new Date("2026-12-29T00:00:00.000Z");
       const eighteenMonthsAgo = new Date("2025-06-01T00:00:00.000Z");
       const sixMonthsAgo = new Date("2026-06-29T00:00:00.000Z");
@@ -364,11 +432,28 @@ describe.skipIf(!hasDatabase)(
       const countBefore = await countExpiredArchivedCvs({ now, headers: adminAHeaders });
       expect(countBefore.count).toBeGreaterThanOrEqual(1);
 
-      // Simulate R2 failure -> MUST throw StorageDeletionError and keep attachmentMediaId for retry
+      // Simulate tombstone failure -> MUST NOT delete CV or clear DB reference
+      let purgeDeleteCalled = false;
       await expect(
         purgeExpiredArchivedCvs({
           now,
           headers: adminAHeaders,
+          writeTombstone: async () => {
+            throw new Error("Simulated tombstone write failure");
+          },
+          deleteObject: async () => {
+            purgeDeleteCalled = true;
+          },
+        }),
+      ).rejects.toBeInstanceOf(StorageDeletionError);
+      expect(purgeDeleteCalled).toBe(false);
+
+      // Simulate R2 delete failure -> MUST throw StorageDeletionError and keep attachmentMediaId for retry
+      await expect(
+        purgeExpiredArchivedCvs({
+          now,
+          headers: adminAHeaders,
+          writeTombstone: async (t) => ({ storageKey: buildErasureTombstoneKey(t) }),
           deleteObject: async () => {
             throw new Error("Simulated R2 purge error");
           },
@@ -381,9 +466,39 @@ describe.skipIf(!hasDatabase)(
         .where(eq(inquiries.id, expiredArchived.id));
       expect(stillAttached!.attachmentMediaId).toBe(cvExpiredArchive.id);
 
-      // Retry with real deleter -> purges Inquiry B's CV, leaves Inquiry A's CV untouched
-      const purgeRes = await purgeExpiredArchivedCvs({ now, headers: adminAHeaders });
+      // Retry with real adapters while tracking exact order
+      const purgeOrder: string[] = [];
+      const expectedCvTombstoneKey = `pdpl-erasures/cv-${cvExpiredArchive.id.toLowerCase()}.json`;
+      createdTombstoneKeys.push(expectedCvTombstoneKey);
+
+      const purgeRes = await purgeExpiredArchivedCvs({
+        now,
+        headers: adminAHeaders,
+        writeTombstone: async (tombstone) => {
+          if (tombstone.attachmentMediaId === cvExpiredArchive.id) {
+            purgeOrder.push("tombstone");
+          }
+          return putErasureTombstone(tombstone);
+        },
+        deleteObject: async (params) => {
+          if (params.storageKey === cvExpiredArchive.storageKey) {
+            purgeOrder.push("delete_cv");
+          }
+          return deleteStorageObject(params);
+        },
+      });
       expect(purgeRes.purgedCount).toBeGreaterThanOrEqual(1);
+      expect(purgeOrder).toEqual(["tombstone", "delete_cv"]);
+
+      // Verify cv_purge tombstone JSON was written with zero PII
+      const cvTombstoneRaw = await fs.readFile(
+        path.resolve(process.cwd(), ".local-storage", "private", expectedCvTombstoneKey),
+        "utf8",
+      );
+      const cvTombstoneJson = JSON.parse(cvTombstoneRaw) as Record<string, unknown>;
+      expect(cvTombstoneJson.kind).toBe("cv_purge");
+      expect(cvTombstoneJson.inquiryId).toBe(expiredArchived.id.toLowerCase());
+      expect(cvTombstoneJson.attachmentMediaId).toBe(cvExpiredArchive.id.toLowerCase());
 
       const [afterExpired] = await db
         .select()

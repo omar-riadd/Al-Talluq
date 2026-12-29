@@ -35,10 +35,14 @@ Step-by-step guide for configuring the client's **Windows PC** (remotely via Any
    - Rule name: `expire-daily-backups-30d`
    - Prefix: `daily/`
    - Action: **Delete uploaded objects after `30` days** → Save and verify rule status is **Enabled**.
-4. On **`altalluq-public-eu` → Settings → Public Access → Custom Domains**:
+4. On **`altalluq-private-eu` → Settings → Object Lifecycle Rules → Add rule** *(keeps the off-PC PDPL erasure ledger bounded beyond the 30-day backup window)*:
+   - Rule name: `expire-pdpl-erasure-tombstones-45d`
+   - Prefix: `pdpl-erasures/`
+   - Action: **Delete uploaded objects after `45` days** → Save and verify rule status is **Enabled**. *(Do NOT set a lifecycle rule on `private/` — CVs follow explicit 12-month post-archival retention.)*
+5. On **`altalluq-public-eu` → Settings → Public Access → Custom Domains**:
    - Connect custom domain: `media.al-talluq.com` (Cloudflare automatically adds the DNS record).
    - Your `R2_PUBLIC_BASE_URL` is `https://media.al-talluq.com`.
-5. Create an R2 API Token (**R2 → Manage R2 API Tokens → Create API token**):
+6. Create an R2 API Token (**R2 → Manage R2 API Tokens → Create API token**):
    - Permissions: **Object Read & Write** scoped to `altalluq-public-eu` and `altalluq-private-eu` (create a separate write-only token for `altalluq-backups-eu` so the backup credential cannot touch live public/CV buckets).
    - Copy: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`.
 
@@ -298,26 +302,51 @@ In Cloudflare Dashboard → `al-talluq.com` → **Security → WAF → Rate limi
    - Downloads the newest `daily/altalluq-*.dump.age` from R2 EU
    - Runs a **1-byte tamper self-test** asserting `age --decrypt` fails closed on modified ciphertext
    - Decrypts and runs `pg_restore --exit-on-error` into temporary DB `altalluq_restore_test` (refuses to touch `altalluq_prod`)
-   - Optionally re-applies off-PC PDPL erasure tombstones (`-ErasureLedgerBucket <bucket>`)
+   - Optionally re-applies off-PC PDPL erasure tombstones (`-ErasureLedgerBucket altalluq-private-eu`)
    - Verifies table row counts and drops `altalluq_restore_test` + temp files in `finally`
 
-### 4.3 PDPL Retention Schedule & Off-PC Post-Restore Erasure Ledger (Matches `/privacy` v1.1)
+5. **Real Production Disaster Recovery (`scripts/windows/restore-prod.ps1`):**
+   If `altalluq_prod` is corrupted or rebuilt on a replacement Windows PC, run [`scripts/windows/restore-prod.ps1`](../scripts/windows/restore-prod.ps1) in **PowerShell (Administrator)** with your off-PC `age` decryption key:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File C:\srv\altalluq\scripts\windows\restore-prod.ps1 `
+     -ConfirmProductionRestore `
+     -AdminDatabaseUrl "postgresql://postgres:POSTGRES_SUPERUSER_PASS@127.0.0.1:5432/postgres" `
+     -IdentityFile E:\keys\altalluq-backup-identity.txt
+   ```
+   *(Omit `-IdentityFile` to paste the off-PC `AGE-SECRET-KEY-1...` interactively into a masked prompt that is zero-overwritten in `finally`; pass `-BackupKey "daily/altalluq-....dump.age"` to pick a specific archive.)*
+
+   Recovery sequence enforced automatically by `restore-prod.ps1`:
+   1. Requires `-ConfirmProductionRestore` plus typing `RESTORE altalluq_prod`.
+   2. **Stops `cloudflared` and `AlTalluqWeb` FIRST** so the site stays strictly offline while restoring.
+   3. Downloads and decrypts the `.dump.age` archive with `age` (rejects tampered archives before touching PostgreSQL).
+   4. Restores into isolated staging DB `altalluq_restore_stage` via `pg_restore --exit-on-error` and reassigns object ownership to `altalluq_app`.
+   5. **Mandatorily syncs `altalluq-private-eu/pdpl-erasures/*.json` and re-applies all `cv_purge` and `inquiry_erasure` tombstones** against `altalluq_restore_stage` (aborts if R2 sync fails — never resurrects erased data).
+   6. Atomically renames existing `altalluq_prod` → `altalluq_prod_pre_restore_<UTC>` (rollback safety copy) and `altalluq_restore_stage` → `altalluq_prod`.
+   7. Starts `AlTalluqWeb` ONLY and verifies `http://127.0.0.1:3000/api/health` returns HTTP `200` with `"database":"connected"`.
+   8. Starts `cloudflared` to bring `https://al-talluq.com` back online.
+   9. **Post-restore cleanup:** Once you verify the live site works, drop `altalluq_prod_pre_restore_<UTC>` so any erased records do not linger in the pre-restore snapshot.
+
+### 4.3 PDPL Retention Schedule & Automatic Off-PC Erasure Ledger (Matches `/privacy` v1.1)
 - **30-day backup expiry:** Enforced automatically by the `altalluq-backups-eu` Object Lifecycle Rule (`daily/` prefix, Phase 1.2).
-- **12-month archived Career CV purge (implemented in `/admin/inquiries`):** Admin runs the built-in 12-month archived CV purge button on a monthly cadence (deletes private R2 CV objects first, then clears DB metadata).
+- **45-day erasure tombstone expiry:** Enforced automatically by the `altalluq-private-eu` Object Lifecycle Rule (`pdpl-erasures/` prefix, Phase 1.2) — outlives all 30-day backups by 15 days while keeping the ledger bounded.
+- **Automatic Off-PC PDPL Erasure Ledger (implemented in [`src/lib/storage/r2.ts`](../src/lib/storage/r2.ts) & [`src/lib/admin/inquiries-service.ts`](../src/lib/admin/inquiries-service.ts)):**
+  - Both 1-click PDPL Erasure (`eraseAdminInquiryPdpl`) and the 12-month bulk CV retention purge (`purgeExpiredArchivedCvs`) follow a strict fail-closed 3-step order:
+    1. **Write PII-free JSON tombstone to R2 EU FIRST** (`altalluq-private-eu`, key `pdpl-erasures/inquiry-<inquiryId>.json` or `pdpl-erasures/cv-<attachmentMediaId>.json`, containing ONLY `{ "kind", "inquiryId", "attachmentMediaId", "erasedAt" }`) — if R2 write fails, abort before touching the CV or DB.
+    2. **Delete private CV object from R2 EU SECOND** — if deletion fails, leave DB untouched for safe idempotent retry.
+    3. **Commit PostgreSQL deletion & audit log redaction THIRD**.
+  - On any production restore, `restore-prod.ps1` automatically replays all `cv_purge` and `inquiry_erasure` tombstones before starting `cloudflared`.
 - **Old unarchived inquiries visibility (implemented in `/admin` & `/admin/inquiries`):** Inquiries left unarchived for >12 months (`status != 'archived' AND created_at <= NOW() - 12 months`) are highlighted with an amber alert banner on `/admin` Dashboard, a dedicated `Old Unarchived >12m` filter in `/admin/inquiries`, and an inline row badge so records cannot silently stay unarchived forever.
 - **Quote, Vendor & General inquiry retention (proposed 24 months archived + hard cap from `created_at` — pending client approval):** Admin reviews archived inquiries older than the approved retention window and removes them via 1-click PDPL Erasure in `/admin/inquiries` (unless longer retention is required by Omani commercial/tax law).
-- **Automatic Off-PC PDPL Erasure Ledger (Proposed design for Workstream 2 approval):**
-  - Instead of relying on a manual spreadsheet, `eraseAdminInquiryPdpl()` in [`src/lib/admin/inquiries-service.ts`](../src/lib/admin/inquiries-service.ts) will automatically write a tiny (~120-byte), **PII-free** per-UUID JSON tombstone object to **Cloudflare R2 EU** (`altalluq-private-eu`, key `pdpl-erasures/<inquiryId>.json`, containing ONLY `{ "inquiryId": "<uuid>", "attachmentMediaId": "<uuid>|null", "erasedAt": "<iso8601>" }`) **before** committing the DB delete — failing closed if R2 write fails so no erasure can ever occur without an off-PC tombstone.
-  - Because each tombstone has its own UUID key, concurrent erasures have zero read-modify-write races, it survives complete client-PC disk loss (stored in R2 EU off the PC), and `scripts/windows/restore-drill.ps1` (and production recovery) automatically syncs `pdpl-erasures/*.json` and re-applies `DELETE FROM inquiries` + private `media_assets` + `audit_logs` redaction **before** bringing `cloudflared` back online.
 
 ---
 
 ## Phase 5 — Final Pre-Launch Verification (Step 7.2 / 7.3) & AnyDesk Teardown
 
-1. Run the strictly read-only release gate against `https://al-talluq.com` (from the Windows PC or a machine with read-only DB access + production env vars loaded):
+1. Ensure `CI` is **unset** on the production host (both `setup-host.ps1` and `pnpm test:release-gate` fail closed if `CI` is set, because `CI=true` disables fail-closed rate limiting, R2 enforcement, and Turnstile checks).
+2. Run the strictly read-only release gate against `https://al-talluq.com` (from the Windows PC or a machine with read-only DB access + production env vars loaded):
    ```powershell
    $env:PLAYWRIGHT_BASE_URL="https://al-talluq.com"
    pnpm test:release-gate
    ```
-   Launch only when `pnpm test:release-gate` exits `0` (zero placeholders, zero local media URLs, live R2/Turnstile/Resend keys, indexable `/ar` & `/en`, healthy `/api/health`).
-2. Complete the **AnyDesk post-setup lockout** in **Phase 2.0** (disable unattended access, clear saved password/ACL, disable/stop `AnyDesk Service` or uninstall AnyDesk).
+   Launch only when `pnpm test:release-gate` exits `0` (zero placeholders, zero local media URLs, `CI` unset, live R2/Turnstile/Resend keys, indexable `/ar` & `/en`, healthy `/api/health`).
+3. Complete the **AnyDesk post-setup lockout** in **Phase 2.0** (disable unattended access, clear saved password/ACL, disable/stop `AnyDesk Service` or uninstall AnyDesk).

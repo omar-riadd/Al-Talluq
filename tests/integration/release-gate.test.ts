@@ -50,6 +50,17 @@ describe("Step 5.3 — Pre-Launch Release Gate (Env, Read-Only DB, Published Tes
     expect(violations).toEqual([]);
   });
 
+  it("fails closed if CI is set on the production host (CI=true disables fail-closed rate limiting)", () => {
+    for (const ciValue of ["true", "1", "false"]) {
+      const violations = evaluateReleaseGateEnv({
+        ...buildValidProductionEnv(),
+        CI: ciValue,
+      });
+      const codes = new Set(violations.map((v) => v.code));
+      expect(codes.has("CI_ENV_SET_IN_PRODUCTION")).toBe(true);
+    }
+  });
+
   it("fails on missing R2, Resend, Turnstile, Site URL, and security secrets", () => {
     const violations = evaluateReleaseGateEnv({ NODE_ENV: "production" });
     const codes = new Set(violations.map((v) => v.code));

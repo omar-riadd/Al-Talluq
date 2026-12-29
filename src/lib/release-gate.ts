@@ -150,6 +150,16 @@ export function evaluateReleaseGateEnv(
 ): ReleaseGateViolation[] {
   const violations: ReleaseGateViolation[] = [];
 
+  // 0. Production runtime safety: CI must NEVER be set on the live host
+  if ((env.CI?.trim() ?? "").length > 0) {
+    violations.push({
+      category: "env",
+      code: "CI_ENV_SET_IN_PRODUCTION",
+      message:
+        "CI environment variable is set; unset CI on the production host because CI=true disables fail-closed rate limiting, R2 enforcement, Turnstile verification, and HTTPS SITE_URL validation.",
+    });
+  }
+
   // 1. Canonical Site URL & Search Indexing
   const siteUrlRaw = env.SITE_URL?.trim() ?? "";
   if (!siteUrlRaw) {

@@ -278,30 +278,61 @@ try {
 
     $tombstones = @(Get-ChildItem -LiteralPath $ledgerDir -Filter "*.json" -File)
     $uuidRegex = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
-    $sqlLines = New-Object System.Collections.Generic.List[string]
-    $sqlLines.Add("BEGIN;")
-    $appliedCount = 0
+    $parsedRecords = New-Object System.Collections.Generic.List[object]
 
     foreach ($file in $tombstones) {
       $rec = Get-Content -LiteralPath $file.FullName -Raw | ConvertFrom-Json
+      $kind = if ($rec.PSObject.Properties.Name -contains "kind" -and $rec.kind) { [string]$rec.kind } else { "inquiry_erasure" }
       $inqId = [string]$rec.inquiryId
       if ($inqId -notmatch $uuidRegex) {
         throw "Invalid inquiryId UUID in erasure tombstone '$($file.Name)'."
       }
-      $sqlLines.Add("DELETE FROM public.inquiries WHERE id = '$inqId'::uuid;")
-      $sqlLines.Add("UPDATE public.audit_logs SET summary = 'Redacted via Oman PDPL data subject erasure.' WHERE entity_type = 'inquiries' AND entity_id = '$inqId';")
+      $attId = $null
       if ($rec.PSObject.Properties.Name -contains "attachmentMediaId" -and $rec.attachmentMediaId) {
         $attId = [string]$rec.attachmentMediaId
         if ($attId -notmatch $uuidRegex) {
           throw "Invalid attachmentMediaId UUID in erasure tombstone '$($file.Name)'."
         }
-        $sqlLines.Add("DELETE FROM public.media_assets WHERE id = '$attId'::uuid AND bucket_visibility = 'private';")
-        $sqlLines.Add("UPDATE public.audit_logs SET summary = 'Redacted via Oman PDPL data subject erasure.' WHERE entity_type = 'media_assets' AND entity_id = '$attId';")
       }
-      $appliedCount += 1
+      if ($kind -notin @("cv_purge", "inquiry_erasure")) {
+        throw "Unknown tombstone kind '$kind' in '$($file.Name)'."
+      }
+      if ($kind -eq "cv_purge" -and -not $attId) {
+        throw "cv_purge tombstone '$($file.Name)' is missing attachmentMediaId."
+      }
+      $parsedRecords.Add([PSCustomObject]@{ Kind = $kind; InquiryId = $inqId; AttachmentMediaId = $attId })
+    }
+
+    # Apply cv_purge tombstones first, then full inquiry_erasure tombstones
+    $orderedRecords = @(
+      $parsedRecords | Where-Object { $_.Kind -eq "cv_purge" }
+      $parsedRecords | Where-Object { $_.Kind -eq "inquiry_erasure" }
+    )
+
+    $sqlLines = New-Object System.Collections.Generic.List[string]
+    $sqlLines.Add("BEGIN;")
+    $cvPurgeCount = 0
+    $inquiryErasureCount = 0
+
+    foreach ($item in $orderedRecords) {
+      if ($item.Kind -eq "cv_purge") {
+        $sqlLines.Add("UPDATE public.inquiries SET attachment_media_id = NULL WHERE id = '$($item.InquiryId)'::uuid AND attachment_media_id = '$($item.AttachmentMediaId)'::uuid;")
+        $sqlLines.Add("DELETE FROM public.media_assets WHERE id = '$($item.AttachmentMediaId)'::uuid AND bucket_visibility = 'private';")
+        $sqlLines.Add("UPDATE public.audit_logs SET summary = 'Redacted via 12-month archived CV retention purge.' WHERE entity_type = 'media_assets' AND entity_id = '$($item.AttachmentMediaId)';")
+        $cvPurgeCount += 1
+      } else {
+        $sqlLines.Add("DELETE FROM public.inquiries WHERE id = '$($item.InquiryId)'::uuid;")
+        $sqlLines.Add("UPDATE public.audit_logs SET summary = 'Redacted via Oman PDPL data subject erasure.' WHERE entity_type = 'inquiries' AND entity_id = '$($item.InquiryId)';")
+        if ($item.AttachmentMediaId) {
+          $sqlLines.Add("DELETE FROM public.media_assets WHERE id = '$($item.AttachmentMediaId)'::uuid AND bucket_visibility = 'private';")
+          $sqlLines.Add("UPDATE public.audit_logs SET summary = 'Redacted via Oman PDPL data subject erasure.' WHERE entity_type = 'media_assets' AND entity_id = '$($item.AttachmentMediaId)';")
+        }
+        $inquiryErasureCount += 1
+      }
     }
     $sqlLines.Add("COMMIT;")
 
+    $appliedCount = $cvPurgeCount + $inquiryErasureCount
     if ($appliedCount -gt 0) {
       $reapplySqlPath = Join-Path $workDir "reapply-erasures.sql"
       [System.IO.File]::WriteAllLines($reapplySqlPath, $sqlLines)
@@ -309,7 +340,7 @@ try {
       if ($LASTEXITCODE -ne 0) {
         throw "Failed to re-apply PDPL erasure ledger SQL."
       }
-      Write-Host "  [OK] Re-applied $appliedCount PDPL erasure tombstone(s) against restored database." -ForegroundColor Green
+      Write-Host "  [OK] Re-applied $inquiryErasureCount inquiry erasure(s) and $cvPurgeCount CV purge(s) against restored database." -ForegroundColor Green
     } else {
       Write-Host "  [OK] Erasure ledger reachable; 0 tombstones currently recorded." -ForegroundColor Green
     }

@@ -7,7 +7,12 @@ import { auditLogs, inquiries } from "@/db/schema/ops";
 import { CmsNotFoundError } from "@/lib/admin/cms-service";
 import { requireAuth } from "@/lib/auth-guard";
 import { buildFormulaSafeCsv } from "@/lib/security/csv";
-import { deleteStorageObject, type BucketVisibility } from "@/lib/storage/r2";
+import {
+  deleteStorageObject,
+  putErasureTombstone,
+  type BucketVisibility,
+  type PdplErasureTombstone,
+} from "@/lib/storage/r2";
 
 export class StorageDeletionError extends Error {
   readonly status = 502 as const;
@@ -27,6 +32,10 @@ export type StorageDeleter = (params: {
   visibility: BucketVisibility;
   storageKey: string;
 }) => Promise<void>;
+
+export type ErasureTombstoneWriter = (
+  tombstone: PdplErasureTombstone,
+) => Promise<{ storageKey: string }>;
 
 export const inquiryTypeFilterSchema = z.enum(["quote", "vendor", "career", "general"]);
 export const inquiryStatusSchema = z.enum(["new", "in_review", "replied", "archived"]);
@@ -233,17 +242,24 @@ export async function exportAdminInquiriesCsv(
  * 1-Click Oman PDPL Data Subject Erasure (`admin` only).
  *
  * Safety invariants:
- * 1. Deletes the linked private R2 object FIRST; if R2 deletion fails, aborts
+ * 1. Writes a PII-free off-PC erasure tombstone (`pdpl-erasures/inquiry-<id>.json`)
+ *    to R2 FIRST; if this write fails, aborts with `StorageDeletionError` before
+ *    touching the CV or database so post-restore erasure re-application is guaranteed.
+ * 2. Deletes the linked private R2 CV object SECOND; if R2 deletion fails, aborts
  *    with `StorageDeletionError` and preserves DB rows so the admin can safely retry.
- * 2. Permanently removes the inquiry row (including internal_notes & all PII)
- *    and its private `media_assets` row.
- * 3. Scrubs any earlier audit_logs entries referencing this inquiry or its CV
+ * 3. Permanently removes the inquiry row (including internal_notes & all PII)
+ *    and its private `media_assets` row inside a DB transaction.
+ * 4. Scrubs any earlier audit_logs entries referencing this inquiry or its CV
  *    attachment so no personal data survives in audit history, then records a
  *    PII-free `pdpl_erasure` audit entry.
  */
 export async function eraseAdminInquiryPdpl(
   id: string,
-  options?: { headers?: Headers; deleteObject?: StorageDeleter },
+  options?: {
+    headers?: Headers;
+    deleteObject?: StorageDeleter;
+    writeTombstone?: ErasureTombstoneWriter;
+  },
 ): Promise<{ erasedInquiryId: string; deletedAttachment: boolean }> {
   const actor = await requireAuth({
     roles: ["admin"],
@@ -252,6 +268,7 @@ export async function eraseAdminInquiryPdpl(
   });
   const validId = uuidSchema.parse(id);
   const deleteObj = options?.deleteObject ?? deleteStorageObject;
+  const writeTombstone = options?.writeTombstone ?? putErasureTombstone;
 
   const [row] = await db
     .select({
@@ -272,7 +289,27 @@ export async function eraseAdminInquiryPdpl(
   let deletedAttachment = false;
   const isPrivateAttachment =
     Boolean(row.attachmentMediaId) && Boolean(row.storageKey) && row.bucketVisibility === "private";
+  const privateAttachmentMediaId = isPrivateAttachment ? (row.attachmentMediaId ?? null) : null;
 
+  // Step 1: Write PII-free off-PC erasure tombstone FIRST (fail closed before mutating CV or DB)
+  try {
+    await writeTombstone({
+      kind: "inquiry_erasure",
+      inquiryId: validId,
+      attachmentMediaId: privateAttachmentMediaId,
+      erasedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    throw new StorageDeletionError(
+      `Failed to record off-PC PDPL erasure tombstone in storage; erasure aborted so you can retry safely. (${
+        err instanceof Error ? err.message : "storage error"
+      })`,
+      1,
+      0,
+    );
+  }
+
+  // Step 2: Delete private CV from R2 SECOND
   if (isPrivateAttachment && row.storageKey) {
     try {
       await deleteObj({
@@ -291,6 +328,7 @@ export async function eraseAdminInquiryPdpl(
     }
   }
 
+  // Step 3: Commit DB deletion and audit redaction THIRD
   await db.transaction(async (tx) => {
     await tx.delete(inquiries).where(eq(inquiries.id, validId));
 
@@ -363,13 +401,19 @@ export async function countExpiredArchivedCvs(options?: {
 
 /**
  * Purges private CV attachments from inquiries archived >= 12 months ago.
- * Deletes each R2 object BEFORE clearing the DB reference; if any R2 delete fails,
- * that inquiry stays untouched for safe retry and the function throws `StorageDeletionError`.
+ * For each eligible CV:
+ * 1. Writes an off-PC `cv_purge` tombstone to R2 FIRST (`pdpl-erasures/cv-<mediaId>.json`).
+ * 2. Deletes the private R2 CV object SECOND.
+ * 3. Clears `inquiries.attachment_media_id`, deletes the private `media_assets` row, and
+ *    redacts `media_assets` audit entries THIRD.
+ * If either R2 step fails, that inquiry stays untouched for safe retry and the function
+ * throws `StorageDeletionError`.
  */
 export async function purgeExpiredArchivedCvs(options?: {
   now?: Date;
   headers?: Headers;
   deleteObject?: StorageDeleter;
+  writeTombstone?: ErasureTombstoneWriter;
 }): Promise<{ purgedCount: number; cutoffIso: string }> {
   const actor = await requireAuth({
     roles: ["admin"],
@@ -378,6 +422,7 @@ export async function purgeExpiredArchivedCvs(options?: {
   });
   const cutoff = getCvRetentionCutoff(options?.now);
   const deleteObj = options?.deleteObject ?? deleteStorageObject;
+  const writeTombstone = options?.writeTombstone ?? putErasureTombstone;
 
   const eligible = await db
     .select({
@@ -409,6 +454,20 @@ export async function purgeExpiredArchivedCvs(options?: {
   for (const item of eligible) {
     if (!item.attachmentMediaId) continue;
 
+    // Step 1: Write PII-free off-PC cv_purge tombstone FIRST
+    try {
+      await writeTombstone({
+        kind: "cv_purge",
+        inquiryId: item.inquiryId,
+        attachmentMediaId: item.attachmentMediaId,
+        erasedAt: new Date().toISOString(),
+      });
+    } catch {
+      failedCount += 1;
+      continue;
+    }
+
+    // Step 2: Delete private CV from R2 SECOND
     try {
       await deleteObj({
         visibility: item.bucketVisibility as BucketVisibility,
@@ -420,6 +479,7 @@ export async function purgeExpiredArchivedCvs(options?: {
       continue;
     }
 
+    // Step 3: Commit DB updates THIRD
     await db.transaction(async (tx) => {
       await tx
         .update(inquiries)

@@ -259,6 +259,96 @@ export async function deleteStorageObject(params: {
   }
 }
 
+// =====================================================================
+// Off-PC Oman PDPL Erasure Ledger Tombstones (pdpl-erasures/*.json)
+// =====================================================================
+
+export type PdplErasureTombstoneKind = "inquiry_erasure" | "cv_purge";
+
+export interface PdplErasureTombstone {
+  kind: PdplErasureTombstoneKind;
+  inquiryId: string;
+  attachmentMediaId: string | null;
+  erasedAt: string;
+}
+
+const TOMBSTONE_UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function buildErasureTombstoneKey(tombstone: PdplErasureTombstone): string {
+  if (!TOMBSTONE_UUID_REGEX.test(tombstone.inquiryId)) {
+    throw new Error("Invalid inquiryId UUID for PDPL erasure tombstone.");
+  }
+  if (
+    tombstone.attachmentMediaId !== null &&
+    !TOMBSTONE_UUID_REGEX.test(tombstone.attachmentMediaId)
+  ) {
+    throw new Error("Invalid attachmentMediaId UUID for PDPL erasure tombstone.");
+  }
+
+  if (tombstone.kind === "cv_purge") {
+    if (!tombstone.attachmentMediaId) {
+      throw new Error("cv_purge erasure tombstone requires attachmentMediaId.");
+    }
+    return `pdpl-erasures/cv-${tombstone.attachmentMediaId.toLowerCase()}.json`;
+  }
+
+  if (tombstone.kind === "inquiry_erasure") {
+    return `pdpl-erasures/inquiry-${tombstone.inquiryId.toLowerCase()}.json`;
+  }
+
+  throw new Error("Unsupported PDPL erasure tombstone kind.");
+}
+
+/**
+ * Writes a strictly PII-free JSON tombstone to the off-PC R2 private bucket
+ * under `pdpl-erasures/` so post-restore recovery can deterministically re-apply
+ * PDPL erasures and CV purges before the site returns online.
+ */
+export async function putErasureTombstone(
+  tombstone: PdplErasureTombstone,
+): Promise<{ storageKey: string }> {
+  const storageKey = buildErasureTombstoneKey(tombstone);
+  const erasedAt = tombstone.erasedAt.trim();
+  if (!erasedAt || Number.isNaN(Date.parse(erasedAt))) {
+    throw new Error("Invalid erasedAt timestamp for PDPL erasure tombstone.");
+  }
+
+  // Explicitly serialize ONLY the 4 PII-free schema fields
+  const sanitizedPayload: PdplErasureTombstone = {
+    kind: tombstone.kind,
+    inquiryId: tombstone.inquiryId.toLowerCase(),
+    attachmentMediaId: tombstone.attachmentMediaId
+      ? tombstone.attachmentMediaId.toLowerCase()
+      : null,
+    erasedAt,
+  };
+  const body = Buffer.from(`${JSON.stringify(sanitizedPayload)}\n`, "utf8");
+  const resolved = resolveR2Config();
+
+  if (resolved.mode === "r2") {
+    const client = getS3Client(resolved.config);
+    await client.send(
+      new PutObjectCommand({
+        Bucket: resolved.config.privateBucket,
+        Key: storageKey,
+        Body: body,
+        ContentType: "application/json",
+        ContentLength: body.byteLength,
+      }),
+    );
+    return { storageKey };
+  }
+
+  const base = path.resolve(resolved.rootDir, "private", "pdpl-erasures");
+  const filePath = path.resolve(resolved.rootDir, "private", storageKey);
+  if (!filePath.startsWith(`${base}${path.sep}`)) {
+    throw new Error("Resolved tombstone path escapes local storage root.");
+  }
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
+  await fs.writeFile(filePath, body);
+  return { storageKey };
+}
+
 export async function createPresignedPdfPutUrl(params: {
   storageKey: string;
   contentLength: number;
