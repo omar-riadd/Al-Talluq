@@ -371,37 +371,56 @@ describe("Step 5.1 — PII-Free Resend Alert Email & Timeout Isolation", () => {
 });
 
 describe("Step 5.1 — Privacy Policy & Consent Disclosure Alignment", () => {
-  it("accurately discloses every storage location and service processor in AR and EN", () => {
+  it("accurately discloses every storage location, cross-border processor, HMAC-SHA-256, retention, and backup erasure rule in AR and EN", () => {
     const policyBlock = SEED_CONTENT_BLOCKS.find((b) => b.sectionKey === "privacy_policy");
     expect(policyBlock).toBeDefined();
 
     for (const text of [policyBlock!.bodyEn, policyBlock!.bodyAr]) {
-      expect(text).toContain("Neon PostgreSQL");
+      expect(text).toContain("PostgreSQL");
+      expect(text).toContain("Cloudflare Proxy & Tunnel");
       expect(text).toContain("Cloudflare R2");
-      expect(text).toContain("Vercel");
       expect(text).toContain("Cloudflare Turnstile");
       expect(text).toContain("Resend");
+      expect(text).toContain("HMAC-SHA-256");
       expect(text).toContain("12");
+      expect(text).toContain("24");
+      expect(text).toContain("30");
+      expect(text.toLowerCase()).not.toContain("one-way");
+      expect(text).not.toContain("غير قابلة للعكس");
+      expect(text.toLowerCase()).not.toContain("by submitting");
+      expect(text).not.toContain("Neon PostgreSQL");
+      expect(text).not.toContain("Vercel");
     }
 
     for (const consent of [enMessages.inquiry.pdplConsent, arMessages.inquiry.pdplConsent]) {
-      expect(consent).toContain("Neon PostgreSQL");
+      expect(consent).toContain("PostgreSQL");
+      expect(consent).toContain("Cloudflare Proxy & Tunnel");
       expect(consent).toContain("Cloudflare R2");
-      expect(consent).toContain("Vercel");
       expect(consent).toContain("Cloudflare Turnstile");
       expect(consent).toContain("Resend");
+      expect(consent).not.toContain("Neon PostgreSQL");
+      expect(consent).not.toContain("Vercel");
     }
 
-    expect(enMessages.privacy.processors.neonTitle).toContain("Neon PostgreSQL");
+    expect(enMessages.inquiry.pdplConsent).toContain("outside the Sultanate of Oman");
+    expect(arMessages.inquiry.pdplConsent).toContain("خارج سلطنة عُمان");
+
+    expect(enMessages.privacy.processors.hostTitle).toContain("PostgreSQL");
+    expect(enMessages.privacy.processors.hostDesc).toContain("HMAC-SHA-256");
+    expect(enMessages.privacy.processors.hostDesc.toLowerCase()).not.toContain("one-way");
+    expect(enMessages.privacy.processors.cloudflareTunnelTitle).toContain("Cloudflare");
     expect(enMessages.privacy.processors.r2Title).toContain("Cloudflare R2");
-    expect(enMessages.privacy.processors.vercelTitle).toContain("Vercel");
+    expect(enMessages.privacy.processors.r2Desc).toContain("30 days");
     expect(enMessages.privacy.processors.turnstileTitle).toContain("Cloudflare Turnstile");
     expect(enMessages.privacy.processors.resendTitle).toContain("Resend");
     expect(enMessages.privacy.processors.resendDesc).toContain("never sent to Resend");
 
-    expect(arMessages.privacy.processors.neonTitle).toContain("Neon PostgreSQL");
+    expect(arMessages.privacy.processors.hostTitle).toContain("PostgreSQL");
+    expect(arMessages.privacy.processors.hostDesc).toContain("HMAC-SHA-256");
+    expect(arMessages.privacy.processors.hostDesc).not.toContain("غير قابلة للعكس");
+    expect(arMessages.privacy.processors.cloudflareTunnelTitle).toContain("Cloudflare");
     expect(arMessages.privacy.processors.r2Title).toContain("Cloudflare R2");
-    expect(arMessages.privacy.processors.vercelTitle).toContain("Vercel");
+    expect(arMessages.privacy.processors.r2Desc).toContain("30");
     expect(arMessages.privacy.processors.turnstileTitle).toContain("Cloudflare Turnstile");
     expect(arMessages.privacy.processors.resendTitle).toContain("Resend");
   });

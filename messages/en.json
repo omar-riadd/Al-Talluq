@@ -82,7 +82,7 @@
       "submit": "Submit Inquiry",
       "submitting": "Submitting..."
     },
-    "pdplConsent": "I explicitly consent to my inquiry details being stored in Neon PostgreSQL (EU – Frankfurt), any attached Career PDF CV being stored privately in Cloudflare R2 (EU), request processing via Vercel (EU – Frankfurt), anti-spam verification via Cloudflare Turnstile, and an internal staff alert (containing only inquiry type, ID, and admin link) via Resend, in accordance with the Oman PDPL and the",
+    "pdplConsent": "I explicitly consent to the storage of my inquiry on Al-Ta'lluq's company-hosted PostgreSQL server in Oman and to the transfer and processing of my data outside the Sultanate of Oman via Cloudflare Proxy & Tunnel (HTTPS transit), Cloudflare Turnstile (anti-spam check), Cloudflare R2 (EU — private Career PDF CVs and 30-day encrypted backups), and Resend (internal staff alert containing only inquiry type, ID, and admin link), in accordance with the Oman PDPL and the",
     "pdplPrivacyLink": "Privacy Policy",
     "successTitle": "Inquiry Received",
     "successMessage": "Thank you for contacting Al-Ta'lluq Golden Trading & Contracting Est. Our team will review your submission and respond promptly."
@@ -256,14 +256,14 @@
     "processorsTitle": "Where Data & CVs Are Stored and Which Services Receive Them",
     "processorsSubtitle": "Each service receives only the minimum data needed for its role:",
     "processors": {
-      "neonTitle": "Neon PostgreSQL (EU – Frankfurt)",
-      "neonDesc": "Stores submitted inquiry fields, consent timestamp and version, private CV metadata, and one-way salted SHA-256 rate-limit hashes (raw IP addresses are never stored).",
-      "r2Title": "Cloudflare R2 (EU Jurisdiction – Isolated Private Bucket)",
-      "r2Desc": "Stores uploaded Career PDF CVs privately with no public URL. Accessible only to authenticated staff via the admin portal and purged within 12 months of archival or upon erasure request.",
-      "vercelTitle": "Vercel (EU – Frankfurt)",
-      "vercelDesc": "Hosts the website and processes form requests in transit.",
-      "turnstileTitle": "Cloudflare Turnstile",
-      "turnstileDesc": "Performs anti-spam bot verification on the contact form before submission (verifies the browser challenge token and client IP; does not receive form message content or CVs).",
+      "hostTitle": "Company-Hosted Server & PostgreSQL Database (Sultanate of Oman)",
+      "hostDesc": "Hosts the website and stores submitted inquiry fields, consent timestamp and version, private CV metadata, and HMAC-SHA-256 rate-limit digests computed with a server-side secret key (raw IP addresses are never stored in our database).",
+      "cloudflareTunnelTitle": "Cloudflare Proxy & Tunnel (Global Edge Network)",
+      "cloudflareTunnelDesc": "Routes encrypted HTTPS web traffic—including submitted form fields and uploaded CV files in transit—between your browser and our server in Oman, and provides DDoS/WAF protection.",
+      "turnstileTitle": "Cloudflare Turnstile (Global)",
+      "turnstileDesc": "Performs anti-spam bot verification on the contact form before submission (processes the browser challenge token and client IP; does not receive form message content or CVs).",
+      "r2Title": "Cloudflare R2 (European Union – Isolated Private Buckets)",
+      "r2Desc": "Stores uploaded Career PDF CVs privately with no public URL (accessible only to authenticated staff via the admin portal and purged within 12 months of archival or upon erasure request), and stores encrypted daily database backups that expire automatically after 30 days.",
       "resendTitle": "Resend (Internal Staff Alerts Only)",
       "resendDesc": "Delivers an internal staff notification containing only the inquiry type, internal reference ID, and admin inbox link. Visitor name, phone number, email address, message content, and CVs are never sent to Resend."
     },

@@ -101,20 +101,24 @@ export default async function PrivacyPolicyPage({
             <p className="mt-2 text-sm text-ink-muted">{tPrivacy("processorsSubtitle")}</p>
             <dl className="mt-5 divide-y divide-line text-sm">
               <div className="py-3 first:pt-0">
-                <dt className="font-semibold text-ink">{tPrivacy("processors.neonTitle")}</dt>
-                <dd className="mt-1 text-ink-muted">{tPrivacy("processors.neonDesc")}</dd>
+                <dt className="font-semibold text-ink">{tPrivacy("processors.hostTitle")}</dt>
+                <dd className="mt-1 text-ink-muted">{tPrivacy("processors.hostDesc")}</dd>
               </div>
               <div className="py-3">
-                <dt className="font-semibold text-ink">{tPrivacy("processors.r2Title")}</dt>
-                <dd className="mt-1 text-ink-muted">{tPrivacy("processors.r2Desc")}</dd>
-              </div>
-              <div className="py-3">
-                <dt className="font-semibold text-ink">{tPrivacy("processors.vercelTitle")}</dt>
-                <dd className="mt-1 text-ink-muted">{tPrivacy("processors.vercelDesc")}</dd>
+                <dt className="font-semibold text-ink">
+                  {tPrivacy("processors.cloudflareTunnelTitle")}
+                </dt>
+                <dd className="mt-1 text-ink-muted">
+                  {tPrivacy("processors.cloudflareTunnelDesc")}
+                </dd>
               </div>
               <div className="py-3">
                 <dt className="font-semibold text-ink">{tPrivacy("processors.turnstileTitle")}</dt>
                 <dd className="mt-1 text-ink-muted">{tPrivacy("processors.turnstileDesc")}</dd>
+              </div>
+              <div className="py-3">
+                <dt className="font-semibold text-ink">{tPrivacy("processors.r2Title")}</dt>
+                <dd className="mt-1 text-ink-muted">{tPrivacy("processors.r2Desc")}</dd>
               </div>
               <div className="py-3 last:pb-0">
                 <dt className="font-semibold text-ink">{tPrivacy("processors.resendTitle")}</dt>

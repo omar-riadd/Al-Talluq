@@ -31,11 +31,15 @@ Step-by-step guide for configuring the client's **Windows PC** (remotely via Any
    - `altalluq-public-eu` — public website photos, logo, OG image, optional profile PDF
    - `altalluq-private-eu` — private Career PDF CVs (keep **public access disabled**)
    - `altalluq-backups-eu` — private daily encrypted `pg_dump` backups (keep **public access disabled**)
-3. On **`altalluq-public-eu` → Settings → Public Access → Custom Domains**:
+3. On **`altalluq-backups-eu` → Settings → Object Lifecycle Rules → Add rule** *(required for `/privacy` 30-day backup expiry claim)*:
+   - Rule name: `expire-daily-backups-30d`
+   - Prefix: `daily/`
+   - Action: **Delete uploaded objects after `30` days** → Save and verify rule status is **Enabled**.
+4. On **`altalluq-public-eu` → Settings → Public Access → Custom Domains**:
    - Connect custom domain: `media.al-talluq.com` (Cloudflare automatically adds the DNS record).
    - Your `R2_PUBLIC_BASE_URL` is `https://media.al-talluq.com`.
-4. Create an R2 API Token (**R2 → Manage R2 API Tokens → Create API token**):
-   - Permissions: **Object Read & Write** scoped to `altalluq-public-eu` and `altalluq-private-eu` (create a separate write-only token for `altalluq-backups-eu` if desired).
+5. Create an R2 API Token (**R2 → Manage R2 API Tokens → Create API token**):
+   - Permissions: **Object Read & Write** scoped to `altalluq-public-eu` and `altalluq-private-eu` (create a separate write-only token for `altalluq-backups-eu` so the backup credential cannot touch live public/CV buckets).
    - Copy: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`.
 
 ### 1.3 Create Cloudflare Turnstile Keys (Anti-Spam)
@@ -222,22 +226,30 @@ Verify `https://al-talluq.com/api/health` returns HTTP `200` from an external de
 1. Open `https://al-talluq.com/admin/login`, sign in, and complete mandatory **TOTP 2FA** at `/admin/2fa` (store backup codes securely offline).
 2. In `/admin/media`, upload:
    - The **12 curated v2 WebP photos** (re-attaching covers to all 6 services in `/admin/services` and publishing 12 items in `/admin/gallery` so zero `/api/media/local/` URLs remain).
-   - Official client **vector logo** (`AL Talluq Golden`) and **OG image**, then attach them in `/admin/settings` and clear `logo_media_id` and `og_image_media_id` from `placeholder_fields`.
+   - Client-approved **logo** (`AL Ta'lluq Golden`, high-res transparent PNG) and **OG image** (`1200×630` PNG), then attach them in `/admin/settings` and clear `logo_media_id` and `og_image_media_id` from `placeholder_fields`.
 
 ---
 
-## Phase 4 — Cloudflare Edge Rate Limiting & Daily Backups
+## Phase 4 — Cloudflare Edge Rate Limiting, Authenticated Backups & Retention Operations
 
 ### 4.1 Cloudflare WAF Rate Limiting Rules (Free Plan)
 In Cloudflare Dashboard → `al-talluq.com` → **Security → WAF → Rate limiting rules**:
 - Add a rule protecting `/api/inquiries` and `/api/auth/` (e.g., max `20` requests per `10` seconds per IP → Block/Managed Challenge) as Layer 1 edge defense in front of our PostgreSQL rate limiter.
 
-### 4.2 Daily Automated `pg_dump` Backup to Private R2 Bucket
-Schedule a daily Windows Task Scheduler job (e.g. `03:00` Asia/Muscat) that:
+### 4.2 Daily Authenticated-Encrypted `pg_dump` Backup (`age`) to Private R2 Bucket
+Generate an `age` keypair **off the client PC** (`age-keygen -o altalluq-backup-identity.txt`). Store the **private identity key (`AGE-SECRET-KEY-...`) strictly off the client PC** (password manager / encrypted offline media); place **only the public recipient key (`age1...`)** on the client Windows PC.
+
+Schedule a daily Windows Task Scheduler job (e.g. `03:00` Asia/Muscat) running `scripts/windows/backup-db.ps1` (Workstream 2):
 1. Runs `pg_dump --format=custom --compress=9` against `altalluq_prod`.
-2. Encrypts the dump file (e.g., OpenSSL AES-256-GCM or `age` / `7z` with a strong key stored offline).
-3. Uploads the encrypted archive to `s3://altalluq-backups-eu/daily/` via AWS CLI / rclone targeting `https://<R2_ACCOUNT_ID>.eu.r2.cloudflarestorage.com` with an R2 lifecycle rule expiring objects after **30 days**.
-4. **Restore drill (Step 7.3):** Decrypt one backup and `pg_restore` into a temporary local database (`altalluq_restore_test`), verify row counts, then drop `altalluq_restore_test`.
+2. Encrypts the dump using **`age`** (ChaCha20-Poly1305 authenticated encryption with tamper detection) to the public recipient key (`age1...`), then deletes the plaintext dump in a `finally` block.
+3. Uploads the `.dump.age` archive to `s3://altalluq-backups-eu/daily/` targeting `https://<R2_ACCOUNT_ID>.eu.r2.cloudflarestorage.com`. Confirm the R2 Object Lifecycle Rule `expire-daily-backups-30d` (Phase 1.2) is **Enabled** so backups expire automatically after **30 days**.
+4. **Restore drill (Step 7.3):** Run `scripts/windows/restore-drill.ps1`, supplying the off-PC `age` decryption key as input, to decrypt and `pg_restore` into temporary local database `altalluq_restore_test`, verify row counts, then drop `altalluq_restore_test`.
+
+### 4.3 PDPL Retention Schedule & Post-Restore Erasure Re-Application (Matches `/privacy` v1.1)
+- **30-day backup expiry:** Enforced automatically by the `altalluq-backups-eu` Object Lifecycle Rule (Phase 1.2).
+- **12-month archived Career CV purge (implemented in `/admin/inquiries`):** Admin runs the built-in 12-month archived CV purge button on a monthly cadence (deletes private R2 CV objects first, then clears DB metadata).
+- **Quote, Vendor & General inquiry retention (proposed 24 months — pending client approval):** Admin reviews archived inquiries older than the approved retention window on a quarterly/monthly cadence and removes them via 1-click PDPL Erasure in `/admin/inquiries` (unless longer retention is required by Omani commercial/tax law).
+- **Re-applying erasures after any restore:** Whenever an admin executes 1-click PDPL Erasure, record the PII-free erased inquiry UUID + UTC timestamp in a separate append-only log stored **outside** the database dump (e.g., an encrypted admin ledger). If a backup from the last 30 days is ever restored, re-run PDPL Erasure for every inquiry UUID erased after the backup timestamp **before** restarting `cloudflared`.
 
 ---
 

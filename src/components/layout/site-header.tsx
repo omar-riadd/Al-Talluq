@@ -6,9 +6,12 @@ import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 
+import type { PublicShellLogo } from "@/lib/queries/shell";
+
 export interface SiteHeaderProps {
   locale: AppLocale;
   companyName: string;
+  logo?: PublicShellLogo | null;
   showNews: boolean;
   showGallery: boolean;
   showAdminLink: boolean;
@@ -22,6 +25,7 @@ interface NavItem {
 export function SiteHeader({
   locale,
   companyName,
+  logo = null,
   showNews,
   showGallery,
   showAdminLink,
@@ -77,6 +81,8 @@ export function SiteHeader({
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 
+  const logoAlt = (locale === "ar" ? logo?.altAr : logo?.altEn)?.trim() || companyName;
+
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-surface/95 text-ink backdrop-blur-sm">
       <a
@@ -91,16 +97,31 @@ export function SiteHeader({
           href="/"
           className="flex min-w-0 items-center gap-3 font-semibold text-ink no-underline"
         >
-          <span
-            aria-hidden="true"
-            className="grid h-10 w-10 shrink-0 place-items-center bg-accent text-on-accent"
-            style={{ borderRadius: "var(--theme-radius)" }}
-          >
-            <svg viewBox="0 0 40 40" className="h-6 w-6" focusable="false">
-              <path d="M8 30 L20 9 L32 30 Z" fill="none" stroke="currentColor" strokeWidth="3.2" />
-              <line x1="14" y1="23" x2="26" y2="23" stroke="currentColor" strokeWidth="2.8" />
-            </svg>
-          </span>
+          {logo?.publicUrl ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={logo.publicUrl}
+              alt={logoAlt}
+              className="h-11 w-auto max-w-[120px] shrink-0 object-contain"
+              data-testid="site-header-logo"
+            />
+          ) : (
+            <span
+              aria-hidden="true"
+              className="grid h-10 w-10 shrink-0 place-items-center bg-accent text-on-accent"
+              style={{ borderRadius: "var(--theme-radius)" }}
+            >
+              <svg viewBox="0 0 40 40" className="h-6 w-6" focusable="false">
+                <path
+                  d="M8 30 L20 9 L32 30 Z"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="3.2"
+                />
+                <line x1="14" y1="23" x2="26" y2="23" stroke="currentColor" strokeWidth="2.8" />
+              </svg>
+            </span>
+          )}
           <span className="truncate text-sm font-bold sm:text-base">{companyName}</span>
         </Link>
 

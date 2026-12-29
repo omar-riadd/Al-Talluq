@@ -205,7 +205,7 @@ test.describe("Step 5.1 — Public Inquiry Form, Turnstile, Private CV & Admin I
       .where(eq(inquiries.id, apiBody.id))
       .limit(1);
     expect(savedRow?.attachmentMediaId).toBeTruthy();
-    expect(savedRow?.consentVersion).toBe("v1.0");
+    expect(savedRow?.consentVersion).toBe("v1.1");
     createdMediaIds.push(savedRow!.attachmentMediaId!);
 
     const [assetRow] = await db

@@ -3,8 +3,8 @@ import { z } from "zod";
 // Disable Zod v4 JIT Function("") probe so strict production CSP without 'unsafe-eval' never fires a violation.
 z.config({ jitless: true });
 
-export const MAX_CV_SIZE_BYTES = 4 * 1024 * 1024; // 4 MB cap (respects Vercel 4.5 MB body limit)
-export const PDPL_CONSENT_VERSION = "v1.0";
+export const MAX_CV_SIZE_BYTES = 4 * 1024 * 1024; // 4 MB cap for server-proxied uploads
+export const PDPL_CONSENT_VERSION = "v1.1";
 
 export const INQUIRY_FIELD_LIMITS = {
   fullNameMin: 2,

@@ -1,7 +1,13 @@
-import { and, eq, isNull, lte, or, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { newsPosts, siteSettings } from "@/db/schema";
+import { mediaAssets, newsPosts, siteSettings } from "@/db/schema";
 import { DEFAULT_THEME, resolveThemeId, type ThemeId } from "@/lib/themes";
+
+export interface PublicShellLogo {
+  publicUrl: string;
+  altAr: string;
+  altEn: string;
+}
 
 export interface PublicShellSettings {
   activeTheme: ThemeId;
@@ -15,6 +21,7 @@ export interface PublicShellSettings {
   poBox: string | null;
   postalCode: string | null;
   phone: string;
+  logo: PublicShellLogo | null;
   showNewsSection: boolean;
   showGallerySection: boolean;
   showAdminNavLink: boolean;
@@ -34,6 +41,7 @@ export const FALLBACK_SHELL_SETTINGS: PublicShellSettings = {
   poBox: "98",
   postalCode: "215",
   phone: "+968 9224 4228",
+  logo: null,
   showNewsSection: false,
   showGallerySection: true,
   showAdminNavLink: false,
@@ -63,6 +71,7 @@ export async function getPublicShellSettings(): Promise<PublicShellSettings> {
           poBox: siteSettings.poBox,
           postalCode: siteSettings.postalCode,
           phone: siteSettings.phone,
+          logoMediaId: siteSettings.logoMediaId,
           showNewsSection: siteSettings.showNewsSection,
           showGallerySection: siteSettings.showGallerySection,
           showAdminNavLink: siteSettings.showAdminNavLink,
@@ -86,6 +95,33 @@ export async function getPublicShellSettings(): Promise<PublicShellSettings> {
       return FALLBACK_SHELL_SETTINGS;
     }
 
+    let logo: PublicShellLogo | null = null;
+    if (settingsRow.logoMediaId) {
+      const [logoRow] = await db
+        .select({
+          publicUrl: mediaAssets.publicUrl,
+          altAr: mediaAssets.altAr,
+          altEn: mediaAssets.altEn,
+        })
+        .from(mediaAssets)
+        .where(
+          and(
+            eq(mediaAssets.id, settingsRow.logoMediaId),
+            eq(mediaAssets.bucketVisibility, "public"),
+            isNotNull(mediaAssets.publicUrl),
+          ),
+        )
+        .limit(1);
+
+      if (logoRow?.publicUrl) {
+        logo = {
+          publicUrl: logoRow.publicUrl,
+          altAr: logoRow.altAr,
+          altEn: logoRow.altEn,
+        };
+      }
+    }
+
     const publishedNewsCount = newsCountRows[0]?.count ?? 0;
 
     return {
@@ -100,6 +136,7 @@ export async function getPublicShellSettings(): Promise<PublicShellSettings> {
       poBox: settingsRow.poBox,
       postalCode: settingsRow.postalCode,
       phone: settingsRow.phone,
+      logo,
       showNewsSection: settingsRow.showNewsSection && publishedNewsCount > 0,
       showGallerySection: settingsRow.showGallerySection,
       showAdminNavLink: settingsRow.showAdminNavLink,

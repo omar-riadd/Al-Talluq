@@ -56,6 +56,7 @@ export default async function LocaleLayout({
           <SiteHeader
             locale={locale}
             companyName={companyName}
+            logo={settings.logo}
             showNews={settings.showNewsSection}
             showGallery={settings.showGallerySection}
             showAdminLink={settings.showAdminNavLink}
