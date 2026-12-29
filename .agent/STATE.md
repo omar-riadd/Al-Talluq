@@ -1,11 +1,11 @@
-# Project State (updated: 2026-12-29 18:42 +02:00)
+# Project State (updated: 2026-12-29 18:48 +02:00)
 
 ## Goal
 Bilingual (Arabic RTL `/ar` default / English LTR `/en`) corporate website + confirmed unprefixed `/admin` CMS & Inquiry Inbox for **Al-Ta'lluq Golden Trad. & Cont. Est.** (Salalah, Oman; C.R. `1066362`, VAT `OM1100181500`).
 Stack locked in `tech-stack.md`: TypeScript (strict), Node.js 24 LTS, Next.js 16 (`16.5.3`, App Router), React 19, `pnpm` (`10.34.6`), Tailwind CSS v4, `shadcn/ui`, `next-intl` (`4.17.5`), React Hook Form (`7.94.0`) + Zod (`4.6.7`), PostgreSQL (Neon EU) + Drizzle ORM/Kit, Better Auth (2FA + DB `rateLimit`), Cloudflare R2 (EU public/private) + `sharp`, Resend (`6.51.2`), Turnstile, ESLint + Prettier, Vitest + Playwright, GitHub Actions, Vercel Pro (`fra1`).
 
 ## Plan file
-`plan.md` + `steps.md` + `DECISIONS.md` (`changes.md` tracks v1→v2 delta; stack locked in `tech-stack.md`) | Current phase: **Milestones 1–5 Complete (Steps 1.1–5.3)**; **Milestone 6 Step 6.1 Interim Decisions Recorded** (awaiting final client approval on Q5 EU hosting/domain, Q13 logo/OG assets, Q15 `/privacy` & optional contact fields)
+`plan.md` + `steps.md` + `DECISIONS.md` (`changes.md` tracks v1→v2 delta; stack locked in `tech-stack.md`) | Current phase: **Milestones 1–5 Complete (Steps 1.1–5.3)**; **Milestone 6 Steps 6.1 & 6.2 Interim Pass Applied** (zero code changes; awaiting final client sign-off on Q5/Q13/Q15)
 
 ## Done
 - Phase 1–2 & Pre-build Review — v1 PDF verified, reconciled `plan.md`, `tech-stack.md`, `review.md`, 29-step `steps.md` | `d7d681d`, `86e4e2c`, `60976cb`, `27f5219`
@@ -19,10 +19,15 @@ Stack locked in `tech-stack.md`: TypeScript (strict), Node.js 24 LTS, Next.js 16
 - **Full M1–M5 Verification on `a8bb6bf`** — Verified 2026-12-29: `git status` clean, `db:migrate` PASS, `db:seed` idempotent PASS, `typecheck` PASS, `lint` PASS (`0` errors), `format:check` PASS, Vitest **18/18 files / 107/107 tests PASS**, `next build` PASS, Playwright (`CI=true` prod `next start`) **47 passed, 9 skipped (0 failed)**, `pnpm test:release-gate` verified fail-closed on pre-M6 env/placeholders (`GET /api/health`, `/robots.txt`, `/sitemap.xml` PASS).
 
 ## In progress
-- **Step 6.1 (`steps.md` — Interim Baseline Recorded in `DECISIONS.md`):** All Q1–Q16 decisions documented with reversible interim defaults (`design-1`, `AL Talluq Golden` logo spelling, `show_admin_nav_link = false`, `show_royal_tribute = true`, publish 6 v2 completed projects at `100%` without inventing dates/locations, keep Seeb & Sadah `draft`, hide gallery & remove 3 placeholder gallery rows, blank WhatsApp/working hours/social links, Salalah-only office, hide fleet & news + remove 4 placeholder fleet rows, keep `/privacy` & unconfirmed `site_settings.placeholder_fields` warnings intact, zero paid/production resources created). Kept unchecked `- [ ]` in `steps.md` until final client approval on Q5 (domain + EU hosting), Q13 (logo/OG assets), and Q15 (`/privacy` & contact fields).
+- **Step 6.1 (`DECISIONS.md`, `173c49b`) & Step 6.2 Interim `/admin` Pass (Applied on local `altalluq_dev`, zero code changes):**
+  - Applied strictly via `/admin` UI (14 audit log entries recorded, ephemeral dev admin cleaned up): `/admin/settings` updated (`active_theme = 'design-1'`, `show_royal_tribute = true`, `show_gallery_section = false`, `show_fleet_section = false`, `show_news_section = false`, `show_project_values = false`, `show_admin_nav_link = false`, blanked `whatsapp`/`working_hours_ar`/`working_hours_en`/`social_links`, preserved all 6 `placeholder_fields`); `/admin/projects` published the 6 v2 p. 33 completed projects at `100%` (`is_placeholder = false`, no invented dates/locations; Seeb & Sadah remain `draft` -> `404`); `/admin/gallery` deleted 3 placeholder rows (`0` left); `/admin/fleet` deleted 4 placeholder rows (`0` left); `/privacy` preserved with `is_placeholder = true` and `[PLACEHOLDER — ...]` legal review warning.
+  - Verified `/admin` Dashboard: **93 published** (`36` projects, `6` services, `5` awards, `13` clients, `0` gallery, `13` content, `5` timeline, `15` org, `0` fleet, `0` news), **0 incomplete translations**, **10 placeholders remaining** (`6` settings + `1` published `privacy_policy` + `3` untouched legacy v1 draft rows: `western-roads-interlock-dhofar`, `placeholder-tender-board-classification`, `placeholder-hse-quality-certification`).
+  - Steps 6.1 & 6.2 stay unchecked (`- [ ]`) in `steps.md` until final client approval clears remaining placeholders and `pnpm test:release-gate` passes green.
 
 ## Next (in order)
-1. **Step 6.2 — Interim `/admin` Pass (zero code changes):** Apply all confirmed interim decisions in `DECISIONS.md` strictly through `/admin` on the local dev database while preserving all unconfirmed placeholder warnings (`site_settings.placeholder_fields` & `/privacy` `is_placeholder = true`). Everything remains 1-click editable in `/admin` when client answers arrive.
+1. **Optional targeted fixes (awaiting user approval before editing code or removing legacy drafts):**
+   - Fix `src/components/admin/projects-manager.tsx` to expose `summaryAr`/`summaryEn` (and preserve/edit `startDate`/`completionDate`/`wilayatAr`/`wilayatEn`) so the 6 newly published projects' `"pending client confirmation of dates and scope"` summaries can be cleaned up via `/admin/projects` and editing dated projects never clears dates.
+   - Optionally delete the 3 superseded legacy v1 draft placeholder rows (`western-roads-interlock-dhofar`, `placeholder-tender-board-classification`, `placeholder-hse-quality-certification`) via `/admin` once user confirms.
 2. **Complete Step 6.1 & Step 6.2 (once client sends final answers/assets):** Record final approvals on Q5/Q13/Q15, clear remaining placeholders via `/admin` until `/admin` Dashboard shows `0` placeholders & `0` incomplete translations and `pnpm test:release-gate` passes 100% green.
 3. **Step 6.3 (`steps.md`):** Deploy Vercel EU (`fra1`) staging + Neon EU + EU R2 + Resend staging for bilingual client UAT (only after client approves hosting).
 4. **Milestone 7 (`steps.md` — Steps 7.1–7.3):** Cost sign-off, production provisioning/DNS/Firewall/cutover, backup restore drill, and handover.
@@ -34,10 +39,12 @@ Stack locked in `tech-stack.md`: TypeScript (strict), Node.js 24 LTS, Next.js 16
 - **Core stack & guardrails:** `pnpm@10.34.6`, ESLint `9.39.5`, TypeScript `5.9.3`, Next.js 16 `src/proxy.ts` + 2-arg `revalidateTag`, Vitest `fileParallelism: false`, Playwright `workers: 1`, committed `AGENTS.md`, gitignored `client*.pdf` / `site-data*/` / `content*.md` / `.env*` / `.local-storage/`, EU Frankfurt co-location (`fra1` + Neon EU + R2 EU).
 
 ## Known issues / blockers / UNVERIFIED
+- **UI Gap found during Step 6.2 (`src/components/admin/projects-manager.tsx`):** Form lacks inputs for `summaryAr`/`summaryEn` (so the 6 newly published v2 projects still display `"pending client confirmation of dates and scope"` on `/[locale]/projects/[slug]`) and hardcodes `startDate: null, completionDate: null` on save (risking wiping dates when editing scan-backed projects via `/admin/projects`).
+- **3 superseded v1 legacy draft placeholder rows in `altalluq_dev`:** `projects.western-roads-interlock-dhofar`, `awards.placeholder-tender-board-classification`, and `awards.placeholder-hse-quality-certification` were kept untouched pending user confirmation.
 - Local `postgresql.service` is disabled on boot (`sudo systemctl start postgresql` needed after reboot).
 - **UNVERIFIED remotely:** GitHub Actions status for `a8bb6bf` (private repo, `gh` CLI not installed; exact `CI=true` suite passed 100% locally).
-- **UNVERIFIED live external services:** Production Cloudflare R2 EU, live Resend domain, live Turnstile keys, Neon EU, and Vercel `fra1` will be exercised in M6/M7 staging & production provisioning.
-- `pnpm test:release-gate` intentionally fails on local M5 env/seed until M6 placeholders & prod env vars are populated.
+- **UNVERIFIED live external services:** Production Cloudflare R2 EU, live Resend domain, live Turnstile keys, Neon EU, and Vercel `fra1` will be provisioned only after client approval (Steps 6.3 / 7.1–7.2).
+- `pnpm test:release-gate` intentionally fails closed until final client sign-off clears remaining placeholders and production env vars are provisioned.
 
 ## How to run / test
 - Full M1–M5 CI verification: `CI=true DATABASE_URL="postgresql://omar@/altalluq_test?host=/var/run/postgresql" DATABASE_URL_DIRECT="postgresql://omar@/altalluq_test?host=/var/run/postgresql" BETTER_AUTH_SECRET="ci-only-secret-key-minimum-32-characters-long" BETTER_AUTH_URL="http://127.0.0.1:3000" SITE_URL="http://127.0.0.1:3000" IP_HASH_SALT="ci-only-ip-hash-salt-0123456789abcdef" TURNSTILE_SITE_KEY="1x00000000000000000000AA" TURNSTILE_SECRET_KEY="1x0000000000000000000000000000000AA" bash -c 'pnpm db:migrate && pnpm db:seed && pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm build && pnpm test:e2e'`
