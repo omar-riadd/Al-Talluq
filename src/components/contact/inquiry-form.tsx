@@ -470,7 +470,7 @@ export function InquiryForm({ locale, services, turnstileSiteKey }: InquiryFormP
               {tInquiry("pdplConsent")}{" "}
               <Link
                 href="/privacy"
-                className="font-semibold text-ink underline underline-offset-4 hover:text-accent"
+                className="font-semibold text-ink underline underline-offset-4 hover:text-accent-text"
               >
                 {tInquiry("pdplPrivacyLink")}
               </Link>

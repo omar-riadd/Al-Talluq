@@ -18,6 +18,9 @@
   --theme-on-brand: #ffffff;
   --theme-accent: #c6a45b;
   --theme-on-accent: #142d49;
+  --theme-accent-text: #7a5c1c;
+  --theme-brand-accent: #c6a45b;
+  --theme-on-brand-accent: #142d49;
   --theme-line: #c9d2dc;
   --theme-field: #ffffff;
   --theme-radius: 0px;
@@ -37,6 +40,9 @@
   --theme-on-brand: #f1f1ee;
   --theme-accent: #e0a92e;
   --theme-on-accent: #1b1d20;
+  --theme-accent-text: #523903;
+  --theme-brand-accent: #e0a92e;
+  --theme-on-brand-accent: #1b1d20;
   --theme-line: #0000003d;
   --theme-field: #ffffff;
   --theme-radius: 0px;
@@ -57,11 +63,14 @@
   --theme-ink-muted: #2d5146;
   --theme-paper: #dfe6e3;
   --theme-surface: #edf2f0;
-  --theme-surface-alt: #12362c;
+  --theme-surface-alt: #d0dbd6;
   --theme-brand: #12362c;
   --theme-on-brand: #eaf1ee;
   --theme-accent: #1f5a45;
   --theme-on-accent: #ffffff;
+  --theme-accent-text: #184a38;
+  --theme-brand-accent: #8fe0bf;
+  --theme-on-brand-accent: #12362c;
   --theme-line: #12362c40;
   --theme-field: #ffffff;
   --theme-radius: 3px;
@@ -81,6 +90,9 @@
   --theme-on-brand: #ffffff;
   --theme-accent: #132539;
   --theme-on-accent: #f2b51f;
+  --theme-accent-text: #132539;
+  --theme-brand-accent: #f2b51f;
+  --theme-on-brand-accent: #132539;
   --theme-line: #13253966;
   --theme-field: #ffffff;
   --theme-radius: 0px;
@@ -120,8 +132,12 @@ h3 {
 }
 
 :focus-visible {
-  outline: 3px solid var(--theme-accent);
+  outline: 3px solid var(--theme-accent-text);
   outline-offset: 3px;
+}
+
+.bg-brand :focus-visible {
+  outline-color: var(--theme-brand-accent);
 }
 
 /*

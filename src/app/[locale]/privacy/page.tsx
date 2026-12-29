@@ -66,7 +66,7 @@ export default async function PrivacyPolicyPage({
       <JsonLd data={breadcrumbJsonLd} />
       <section className="border-b border-line bg-brand py-16 text-on-brand md:py-20">
         <div className="theme-container space-y-4">
-          <p className="text-xs font-bold uppercase tracking-wider text-accent">
+          <p className="text-xs font-bold uppercase tracking-wider text-brand-accent">
             {tPrivacy("eyebrow")}
           </p>
           <h1 className="max-w-3xl font-display text-3xl font-bold leading-tight md:text-5xl">
@@ -137,7 +137,7 @@ export default async function PrivacyPolicyPage({
                 <dd className="inline text-ink-muted">
                   <a
                     href={telHref}
-                    className="underline-offset-4 hover:text-accent hover:underline"
+                    className="underline-offset-4 hover:text-accent-text hover:underline"
                   >
                     <BidiLtr>{settings.phone}</BidiLtr>
                   </a>

@@ -86,7 +86,7 @@ export function FeaturedProjectsSection({
       <div className="theme-container">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div className="max-w-2xl space-y-2">
-            <p className="text-xs font-bold uppercase tracking-wider text-accent">
+            <p className="text-xs font-bold uppercase tracking-wider text-accent-text">
               {tHome("projectsEyebrow")}
             </p>
             <h2 className="font-display text-3xl font-bold text-ink md:text-4xl">
@@ -244,7 +244,7 @@ export function FeaturedProjectsSection({
                       </button>
                       <Link
                         href={`/projects/${project.slug}`}
-                        className="text-xs font-semibold text-ink underline-offset-4 hover:text-accent hover:underline"
+                        className="text-xs font-semibold text-ink underline-offset-4 hover:text-accent-text hover:underline"
                       >
                         {tHome("projectDetails")}
                       </Link>
@@ -273,7 +273,9 @@ export function FeaturedProjectsSection({
           <div className="p-6 md:p-8">
             <div className="flex items-start justify-between gap-4 border-b border-line pb-4">
               <div>
-                <p className="text-xs font-semibold text-accent">{tStatus(activeProject.status)}</p>
+                <p className="text-xs font-semibold text-accent-text">
+                  {tStatus(activeProject.status)}
+                </p>
                 <h3
                   id="project-quick-view-title"
                   className="mt-1 font-display text-2xl font-bold text-ink"

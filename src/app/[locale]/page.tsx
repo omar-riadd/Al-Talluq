@@ -105,7 +105,7 @@ export default async function LocaleHomePage({
       <section className="relative overflow-hidden border-b border-line bg-brand text-on-brand">
         <div className="theme-container grid items-center gap-10 py-16 md:py-24 lg:grid-cols-12">
           <div className="space-y-6 lg:col-span-7">
-            <div className="inline-flex flex-wrap items-center gap-3 border border-accent/50 bg-on-brand/5 px-3.5 py-1.5 text-xs font-semibold text-accent">
+            <div className="inline-flex flex-wrap items-center gap-3 border border-brand-accent/60 bg-on-brand/5 px-3.5 py-1.5 text-xs font-semibold text-brand-accent">
               <span>{tHome("heroBadge")}</span>
               <span aria-hidden="true">·</span>
               <span>
@@ -132,14 +132,14 @@ export default async function LocaleHomePage({
             <div className="flex flex-wrap items-center gap-4 pt-2">
               <Link
                 href="/projects"
-                className="inline-flex min-h-12 items-center bg-accent px-6 py-3 text-sm font-bold text-on-accent transition-opacity hover:opacity-90"
+                className="inline-flex min-h-12 items-center bg-brand-accent px-6 py-3 text-sm font-bold text-on-brand-accent transition-opacity hover:opacity-90"
                 style={{ borderRadius: "var(--theme-radius)" }}
               >
                 {tHome("heroPrimaryCta")}
               </Link>
               <Link
                 href="/contact"
-                className="inline-flex min-h-12 items-center border border-on-brand/40 px-6 py-3 text-sm font-semibold text-on-brand transition-colors hover:border-accent hover:text-accent"
+                className="inline-flex min-h-12 items-center border border-on-brand/40 px-6 py-3 text-sm font-semibold text-on-brand transition-colors hover:border-brand-accent hover:text-brand-accent"
                 style={{ borderRadius: "var(--theme-radius)" }}
               >
                 {tHome("heroSecondaryCta")}
@@ -182,7 +182,7 @@ export default async function LocaleHomePage({
         <section className="border-b border-line bg-paper py-16 md:py-24">
           <div className="theme-container grid items-start gap-10 lg:grid-cols-12">
             <div className="space-y-3 lg:col-span-4">
-              <p className="text-xs font-bold uppercase tracking-wider text-accent">
+              <p className="text-xs font-bold uppercase tracking-wider text-accent-text">
                 {tHome("introEyebrow")}
               </p>
               <h2 className="font-display text-3xl font-bold text-ink md:text-4xl">{introTitle}</h2>
@@ -208,7 +208,7 @@ export default async function LocaleHomePage({
         <div className="theme-container">
           <div className="flex flex-wrap items-end justify-between gap-6">
             <div className="max-w-2xl space-y-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-accent">
+              <p className="text-xs font-bold uppercase tracking-wider text-accent-text">
                 {tHome("servicesEyebrow")}
               </p>
               <h2 className="font-display text-3xl font-bold text-ink md:text-4xl">
@@ -232,7 +232,7 @@ export default async function LocaleHomePage({
                 className="flex flex-col border border-line bg-surface p-6 text-ink transition-colors hover:border-accent"
                 style={{ borderRadius: "var(--theme-radius)" }}
               >
-                <span className="font-display text-xs font-bold tabular-nums text-accent">
+                <span className="font-display text-xs font-bold tabular-nums text-accent-text">
                   <BidiLtr>{String(index + 1).padStart(2, "0")}</BidiLtr>
                 </span>
                 <h3 className="mt-2 font-display text-xl font-bold text-ink">
@@ -246,9 +246,13 @@ export default async function LocaleHomePage({
                 <div className="mt-5">
                   <Link
                     href={`/services/${service.slug}`}
-                    className="text-xs font-semibold text-ink underline-offset-4 hover:text-accent hover:underline"
+                    className="text-xs font-semibold text-ink underline-offset-4 hover:text-accent-text hover:underline"
                   >
                     {tCommon("learnMore")}
+                    <span className="sr-only">
+                      {" "}
+                      — {locale === "ar" ? service.titleAr : service.titleEn}
+                    </span>
                   </Link>
                 </div>
               </article>
@@ -270,7 +274,7 @@ export default async function LocaleHomePage({
           <div className="theme-container">
             <div className="flex flex-wrap items-end justify-between gap-6">
               <div className="max-w-2xl space-y-2">
-                <p className="text-xs font-bold uppercase tracking-wider text-accent">
+                <p className="text-xs font-bold uppercase tracking-wider text-accent-text">
                   {tHome("clientsEyebrow")}
                 </p>
                 <h2 className="font-display text-3xl font-bold text-ink md:text-4xl">
@@ -308,7 +312,7 @@ export default async function LocaleHomePage({
           <div className="theme-container">
             <div className="flex flex-wrap items-end justify-between gap-6">
               <div className="space-y-2">
-                <p className="text-xs font-bold uppercase tracking-wider text-accent">
+                <p className="text-xs font-bold uppercase tracking-wider text-accent-text">
                   {tHome("newsEyebrow")}
                 </p>
                 <h2 className="font-display text-3xl font-bold text-ink md:text-4xl">
@@ -332,7 +336,7 @@ export default async function LocaleHomePage({
                 >
                   <Link
                     href={`/news/${post.slug}`}
-                    className="font-display text-xl font-bold text-ink hover:text-accent"
+                    className="font-display text-xl font-bold text-ink hover:text-accent-text"
                   >
                     {locale === "ar" ? post.titleAr : post.titleEn}
                   </Link>
@@ -364,7 +368,10 @@ export default async function LocaleHomePage({
             <p className="text-base text-ink-muted">{tHome("ctaSubtitle")}</p>
             <p className="text-sm font-medium text-ink">
               {tCommon("phoneLabel")}:{" "}
-              <a href={telHref} className="underline-offset-4 hover:text-accent hover:underline">
+              <a
+                href={telHref}
+                className="underline-offset-4 hover:text-accent-text hover:underline"
+              >
                 <BidiLtr>{settings.phone}</BidiLtr>
               </a>
             </p>

@@ -47,7 +47,7 @@ export function CompanyTimeline({ milestones, locale }: CompanyTimelineProps) {
         className="border-s-4 border-accent bg-surface p-6 md:p-8"
         style={{ borderRadius: "var(--theme-radius)" }}
       >
-        <p className="font-display text-3xl font-bold tabular-nums text-accent">
+        <p className="font-display text-3xl font-bold tabular-nums text-accent-text">
           <BidiLtr>{active.year}</BidiLtr>
         </p>
         <h3 className="mt-2 font-display text-2xl font-bold text-ink">
@@ -69,7 +69,7 @@ export function CompanyTimeline({ milestones, locale }: CompanyTimelineProps) {
               }`}
               style={{ borderRadius: "var(--theme-radius)" }}
             >
-              <span className="font-display text-lg font-bold tabular-nums text-accent">
+              <span className="font-display text-lg font-bold tabular-nums text-accent-text">
                 <BidiLtr>{milestone.year}</BidiLtr>
               </span>
               <p className="mt-1 text-sm font-semibold text-ink">

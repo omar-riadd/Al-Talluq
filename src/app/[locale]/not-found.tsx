@@ -7,7 +7,7 @@ export default function LocaleNotFoundPage() {
 
   return (
     <main className="theme-container flex min-h-[60vh] flex-col items-center justify-center py-20 text-center">
-      <p className="font-display text-5xl font-bold text-accent">404</p>
+      <p className="font-display text-5xl font-bold text-accent-text">404</p>
       <h1 className="mt-4 font-display text-3xl font-bold text-ink">{tErrors("notFoundTitle")}</h1>
       <p className="mt-3 max-w-md text-base text-ink-muted">{tErrors("notFoundDescription")}</p>
       <Link

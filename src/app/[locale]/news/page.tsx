@@ -62,7 +62,7 @@ export default async function NewsPage({
       <JsonLd data={breadcrumbJsonLd} />
       <section className="border-b border-line bg-brand py-16 text-on-brand md:py-20">
         <div className="theme-container space-y-4">
-          <p className="text-xs font-bold uppercase tracking-wider text-accent">
+          <p className="text-xs font-bold uppercase tracking-wider text-brand-accent">
             {tNews("eyebrow")}
           </p>
           <h1 className="max-w-3xl font-display text-3xl font-bold leading-tight md:text-5xl">
@@ -110,7 +110,7 @@ export default async function NewsPage({
                   <div className="mt-5">
                     <Link
                       href={`/news/${post.slug}`}
-                      className="text-xs font-semibold text-ink underline-offset-4 hover:text-accent hover:underline"
+                      className="text-xs font-semibold text-ink underline-offset-4 hover:text-accent-text hover:underline"
                     >
                       {tNews("readMore")}
                     </Link>

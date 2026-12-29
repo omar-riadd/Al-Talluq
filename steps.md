@@ -239,7 +239,7 @@
     - Implement dynamic `src/app/sitemap.ts` (strictly `publication_status = 'published'` slugs) and `src/app/robots.ts` (`Disallow: /admin`, `/api`).
   - **Verify:** `curl -I` / Playwright tests verify security headers, `/api/health` returns `200`, `sitemap.xml` excludes `draft`/`private` slugs and `/admin`, and `robots.txt` disallows `/admin` & `/api`.
 
-- [ ] **Step 5.3 — Pre-Launch Placeholder Release Gate, Accessibility & Lighthouse Audit**
+- [x] **Step 5.3 — Pre-Launch Placeholder Release Gate, Accessibility & Lighthouse Audit** (done: 2026-12-29)
   - **Goal:** Add automated release guardrails and confirm performance/accessibility targets.
   - **Actions:**
     - Add a dedicated Playwright release check (`pnpm test:release-gate`) that fails if ANY published DB row has `is_placeholder = true`, `site_settings.placeholder_fields` is non-empty, or `[PLACEHOLDER]` appears anywhere in rendered `/ar` or `/en` HTML.

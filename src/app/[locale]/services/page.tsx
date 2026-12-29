@@ -77,7 +77,7 @@ export default async function ServicesPage({
       <JsonLd data={breadcrumbJsonLd} />
       <section className="border-b border-line bg-brand py-16 text-on-brand md:py-20">
         <div className="theme-container space-y-4">
-          <p className="text-xs font-bold uppercase tracking-wider text-accent">
+          <p className="text-xs font-bold uppercase tracking-wider text-brand-accent">
             {tServices("eyebrow")}
           </p>
           <h1 className="max-w-3xl font-display text-3xl font-bold leading-tight md:text-5xl">
@@ -104,7 +104,7 @@ export default async function ServicesPage({
                     style={{ borderRadius: "var(--theme-radius)" }}
                   >
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-display font-bold tabular-nums text-accent">
+                      <span className="font-display font-bold tabular-nums text-accent-text">
                         <BidiLtr>{String(idx + 1).padStart(2, "0")}</BidiLtr>
                       </span>
                       {linkedCount > 0 ? (
@@ -161,7 +161,7 @@ export default async function ServicesPage({
         <section className="bg-surface-alt py-16 md:py-20" data-testid="fleet-section">
           <div className="theme-container space-y-6">
             <div className="max-w-2xl space-y-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-accent">
+              <p className="text-xs font-bold uppercase tracking-wider text-accent-text">
                 {tServices("fleetEyebrow")}
               </p>
               <h2 className="font-display text-3xl font-bold text-ink md:text-4xl">

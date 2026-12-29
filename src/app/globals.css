@@ -11,6 +11,9 @@
   --color-on-brand: var(--theme-on-brand);
   --color-accent: var(--theme-accent);
   --color-on-accent: var(--theme-on-accent);
+  --color-accent-text: var(--theme-accent-text);
+  --color-brand-accent: var(--theme-brand-accent);
+  --color-on-brand-accent: var(--theme-on-brand-accent);
   --color-line: var(--theme-line);
   --color-field: var(--theme-field);
   --font-body: var(--theme-font-body);

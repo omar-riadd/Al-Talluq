@@ -77,7 +77,7 @@ export default async function AboutPage({
       <JsonLd data={breadcrumbJsonLd} />
       <section className="border-b border-line bg-brand py-16 text-on-brand md:py-20">
         <div className="theme-container space-y-4">
-          <p className="text-xs font-bold uppercase tracking-wider text-accent">
+          <p className="text-xs font-bold uppercase tracking-wider text-brand-accent">
             {tAbout("eyebrow")}
           </p>
           <h1 className="max-w-3xl font-display text-3xl font-bold leading-tight md:text-5xl">
@@ -145,7 +145,7 @@ export default async function AboutPage({
               className="border-s-4 border-accent bg-paper p-6 md:p-10"
               style={{ borderRadius: "var(--theme-radius)" }}
             >
-              <p className="text-xs font-bold uppercase tracking-wider text-accent">
+              <p className="text-xs font-bold uppercase tracking-wider text-accent-text">
                 {tAbout("gmMessageEyebrow")}
               </p>
               <h2 className="mt-2 font-display text-2xl font-bold text-ink md:text-3xl">
@@ -245,7 +245,7 @@ export default async function AboutPage({
         <section className="border-b border-line bg-paper py-16 md:py-20">
           <div className="theme-container space-y-8">
             <div className="space-y-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-accent">
+              <p className="text-xs font-bold uppercase tracking-wider text-accent-text">
                 {tAbout("timelineEyebrow")}
               </p>
               <h2 className="font-display text-3xl font-bold text-ink md:text-4xl">
@@ -262,7 +262,7 @@ export default async function AboutPage({
         <section className="border-b border-line bg-surface py-16 md:py-20">
           <div className="theme-container space-y-8">
             <div className="space-y-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-accent">
+              <p className="text-xs font-bold uppercase tracking-wider text-accent-text">
                 {tAbout("orgEyebrow")}
               </p>
               <h2 className="font-display text-3xl font-bold text-ink md:text-4xl">
@@ -282,7 +282,7 @@ export default async function AboutPage({
               className="border-s-4 border-accent bg-surface p-6 md:p-10"
               style={{ borderRadius: "var(--theme-radius)" }}
             >
-              <p className="text-xs font-bold uppercase tracking-wider text-accent">
+              <p className="text-xs font-bold uppercase tracking-wider text-accent-text">
                 {tAbout("hseEyebrow")}
               </p>
               <h2 className="mt-2 font-display text-2xl font-bold text-ink md:text-3xl">

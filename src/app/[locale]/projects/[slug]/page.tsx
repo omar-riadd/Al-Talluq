@@ -94,13 +94,13 @@ export default async function ProjectDetailPage({
         <div className="theme-container space-y-4">
           <Link
             href="/projects"
-            className="inline-flex text-xs font-semibold text-accent underline-offset-4 hover:underline"
+            className="inline-flex text-xs font-semibold text-brand-accent underline-offset-4 hover:underline"
           >
             {tProjects("backToProjects")}
           </Link>
 
           <div className="flex flex-wrap items-center gap-3 text-xs">
-            <span className="border border-accent bg-accent px-2.5 py-0.5 font-bold text-on-accent">
+            <span className="border border-brand-accent bg-brand-accent px-2.5 py-0.5 font-bold text-on-brand-accent">
               {tStatus(project.status)}
             </span>
             {project.year ? (
@@ -204,7 +204,7 @@ export default async function ProjectDetailPage({
                     <dd className="mt-1 font-semibold text-ink">
                       <Link
                         href={`/services/${project.serviceSlug}`}
-                        className="underline-offset-4 hover:text-accent hover:underline"
+                        className="underline-offset-4 hover:text-accent-text hover:underline"
                       >
                         {serviceTitle}
                       </Link>

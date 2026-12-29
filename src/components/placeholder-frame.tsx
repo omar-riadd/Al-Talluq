@@ -20,7 +20,7 @@ function PlaceholderGraphic({ variant }: { variant: PlaceholderVariant }) {
       return (
         <svg viewBox="0 0 640 400" className="h-full w-full" aria-hidden="true" focusable="false">
           <rect width="640" height="400" fill="var(--theme-brand)" />
-          <g stroke="var(--theme-accent)" strokeWidth="2" opacity="0.35">
+          <g stroke="var(--theme-brand-accent)" strokeWidth="2" opacity="0.35">
             <line x1="0" y1="80" x2="640" y2="80" />
             <line x1="0" y1="160" x2="640" y2="160" />
             <line x1="0" y1="240" x2="640" y2="240" />
@@ -35,7 +35,7 @@ function PlaceholderGraphic({ variant }: { variant: PlaceholderVariant }) {
             width="180"
             height="190"
             fill="none"
-            stroke="var(--theme-accent)"
+            stroke="var(--theme-brand-accent)"
             strokeWidth="4"
           />
           <rect
@@ -48,7 +48,14 @@ function PlaceholderGraphic({ variant }: { variant: PlaceholderVariant }) {
             strokeWidth="3"
             opacity="0.7"
           />
-          <line x1="120" y1="320" x2="520" y2="320" stroke="var(--theme-accent)" strokeWidth="4" />
+          <line
+            x1="120"
+            y1="320"
+            x2="520"
+            y2="320"
+            stroke="var(--theme-brand-accent)"
+            strokeWidth="4"
+          />
         </svg>
       );
     case "landscaping":
@@ -57,7 +64,7 @@ function PlaceholderGraphic({ variant }: { variant: PlaceholderVariant }) {
           <rect width="640" height="400" fill="var(--theme-brand)" />
           <path
             d="M0 300 Q160 220 320 280 T640 260 L640 400 L0 400 Z"
-            fill="var(--theme-accent)"
+            fill="var(--theme-brand-accent)"
             opacity="0.22"
           />
           <circle
@@ -65,10 +72,17 @@ function PlaceholderGraphic({ variant }: { variant: PlaceholderVariant }) {
             cy="210"
             r="54"
             fill="none"
-            stroke="var(--theme-accent)"
+            stroke="var(--theme-brand-accent)"
             strokeWidth="3.5"
           />
-          <line x1="240" y1="210" x2="240" y2="320" stroke="var(--theme-accent)" strokeWidth="4" />
+          <line
+            x1="240"
+            y1="210"
+            x2="240"
+            y2="320"
+            stroke="var(--theme-brand-accent)"
+            strokeWidth="4"
+          />
           <circle
             cx="400"
             cy="235"
@@ -96,7 +110,7 @@ function PlaceholderGraphic({ variant }: { variant: PlaceholderVariant }) {
           <path
             d="M120 340 L270 110 L370 110 L520 340 Z"
             fill="none"
-            stroke="var(--theme-accent)"
+            stroke="var(--theme-brand-accent)"
             strokeWidth="4"
           />
           <line
@@ -134,7 +148,7 @@ function PlaceholderGraphic({ variant }: { variant: PlaceholderVariant }) {
             width="560"
             height="320"
             fill="none"
-            stroke="var(--theme-accent)"
+            stroke="var(--theme-brand-accent)"
             strokeWidth="2"
             strokeDasharray="10 8"
             opacity="0.55"
@@ -144,7 +158,7 @@ function PlaceholderGraphic({ variant }: { variant: PlaceholderVariant }) {
             cy="200"
             r="68"
             fill="none"
-            stroke="var(--theme-accent)"
+            stroke="var(--theme-brand-accent)"
             strokeWidth="3.5"
           />
         </svg>
@@ -172,7 +186,7 @@ export function PlaceholderFrame({
       {showPreviewBadge ? (
         <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-brand/85 px-3 py-2 text-xs text-on-brand">
           <span className="truncate">{label}</span>
-          <span className="shrink-0 border border-accent px-1.5 py-0.5 font-semibold text-accent">
+          <span className="shrink-0 border border-brand-accent px-1.5 py-0.5 font-semibold text-brand-accent">
             [PLACEHOLDER]
           </span>
         </figcaption>

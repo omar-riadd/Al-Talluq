@@ -56,7 +56,7 @@ export default async function GalleryPage({
       <JsonLd data={breadcrumbJsonLd} />
       <section className="border-b border-line bg-brand py-16 text-on-brand md:py-20">
         <div className="theme-container space-y-4">
-          <p className="text-xs font-bold uppercase tracking-wider text-accent">
+          <p className="text-xs font-bold uppercase tracking-wider text-brand-accent">
             {tGallery("eyebrow")}
           </p>
           <h1 className="max-w-3xl font-display text-3xl font-bold leading-tight md:text-5xl">

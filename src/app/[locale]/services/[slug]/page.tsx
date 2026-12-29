@@ -93,7 +93,7 @@ export default async function ServiceDetailPage({
         <div className="theme-container space-y-4">
           <Link
             href="/services"
-            className="inline-flex text-xs font-semibold text-accent underline-offset-4 hover:underline"
+            className="inline-flex text-xs font-semibold text-brand-accent underline-offset-4 hover:underline"
           >
             {tServices("backToServices")}
           </Link>

@@ -274,7 +274,7 @@ export function ProjectsExplorer({
                 type="button"
                 onClick={resetFilters}
                 data-testid="reset-filters-btn"
-                className="text-xs font-semibold text-accent underline-offset-4 hover:underline"
+                className="text-xs font-semibold text-accent-text underline-offset-4 hover:underline"
               >
                 {tFilters("resetFilters")}
               </button>
@@ -470,7 +470,7 @@ export function ProjectsExplorer({
                   <div className="mt-auto pt-5">
                     <Link
                       href={`/projects/${project.slug}`}
-                      className="text-xs font-semibold text-ink underline-offset-4 hover:text-accent hover:underline"
+                      className="text-xs font-semibold text-ink underline-offset-4 hover:text-accent-text hover:underline"
                     >
                       {tHome("projectDetails")}
                     </Link>

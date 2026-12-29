@@ -129,7 +129,7 @@ export function GalleryGrid({ items, locale }: GalleryGridProps) {
                 className="aspect-[16/10] w-full object-cover"
               />
               <div className="p-4">
-                <p className="text-xs font-semibold text-accent">
+                <p className="text-xs font-semibold text-accent-text">
                   {tGallery(`categories.${item.category}`)}
                 </p>
                 <p className="mt-1 font-display text-lg font-bold text-ink group-hover:underline">

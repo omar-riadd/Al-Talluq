@@ -63,13 +63,15 @@ export async function SiteFooter({ locale, settings }: SiteFooterProps) {
         </div>
 
         <div>
-          <h2 className="font-display text-base font-bold text-accent">{tFooter("quickLinks")}</h2>
+          <h2 className="font-display text-base font-bold text-brand-accent">
+            {tFooter("quickLinks")}
+          </h2>
           <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
             {quickLinks.map((item) => (
               <li key={item.href}>
                 <Link
                   href={item.href}
-                  className="text-on-brand/85 transition-colors hover:text-accent"
+                  className="text-on-brand/85 transition-colors hover:text-brand-accent"
                 >
                   {item.label}
                 </Link>
@@ -79,10 +81,15 @@ export async function SiteFooter({ locale, settings }: SiteFooterProps) {
         </div>
 
         <div className="space-y-3">
-          <h2 className="font-display text-base font-bold text-accent">{tFooter("contactInfo")}</h2>
+          <h2 className="font-display text-base font-bold text-brand-accent">
+            {tFooter("contactInfo")}
+          </h2>
           <p className="text-sm text-on-brand/90">
             {tCommon("phoneLabel")}:{" "}
-            <a href={telHref} className="underline-offset-4 hover:text-accent hover:underline">
+            <a
+              href={telHref}
+              className="underline-offset-4 hover:text-brand-accent hover:underline"
+            >
               <BidiLtr>{settings.phone}</BidiLtr>
             </a>
           </p>
@@ -94,7 +101,7 @@ export async function SiteFooter({ locale, settings }: SiteFooterProps) {
               <li>
                 <Link
                   href="/privacy"
-                  className="text-on-brand/85 underline-offset-4 hover:text-accent hover:underline"
+                  className="text-on-brand/85 underline-offset-4 hover:text-brand-accent hover:underline"
                 >
                   {tNav("privacy")}
                 </Link>

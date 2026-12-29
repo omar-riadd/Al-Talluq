@@ -80,7 +80,7 @@ export default async function CredentialsPage({
       <section className="border-b border-line bg-brand py-16 text-on-brand md:py-20">
         <div className="theme-container flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
           <div className="max-w-3xl space-y-4">
-            <p className="text-xs font-bold uppercase tracking-wider text-accent">
+            <p className="text-xs font-bold uppercase tracking-wider text-brand-accent">
               {tCred("eyebrow")}
             </p>
             <h1 className="font-display text-3xl font-bold leading-tight md:text-5xl">
@@ -90,10 +90,10 @@ export default async function CredentialsPage({
           </div>
 
           <div
-            className="border border-accent/60 bg-on-brand/5 p-5 text-on-brand"
+            className="border border-brand-accent/60 bg-on-brand/5 p-5 text-on-brand"
             style={{ borderRadius: "var(--theme-radius)" }}
           >
-            <p className="text-xs font-semibold text-accent">{tCred("crBadgeTitle")}</p>
+            <p className="text-xs font-semibold text-brand-accent">{tCred("crBadgeTitle")}</p>
             <p className="mt-1 font-display text-2xl font-bold tabular-nums">
               {tCommon("crLabel")}: <BidiLtr>{settings.crNumber}</BidiLtr>
             </p>
@@ -107,7 +107,7 @@ export default async function CredentialsPage({
                 href={settings.profilePdf.publicUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-4 inline-flex min-h-10 items-center bg-accent px-4 py-2 text-xs font-bold text-on-accent"
+                className="mt-4 inline-flex min-h-10 items-center bg-brand-accent px-4 py-2 text-xs font-bold text-on-brand-accent"
                 style={{ borderRadius: "var(--theme-radius)" }}
               >
                 {tCred("downloadProfilePdf")}
