@@ -93,6 +93,8 @@ export function ProjectsManager({
   const [titleEn, setTitleEn] = useState("");
   const [summaryAr, setSummaryAr] = useState("");
   const [summaryEn, setSummaryEn] = useState("");
+  const [descriptionAr, setDescriptionAr] = useState("");
+  const [descriptionEn, setDescriptionEn] = useState("");
   const [serviceId, setServiceId] = useState("");
   const [clientEntityId, setClientEntityId] = useState("");
   const [governorateAr, setGovernorateAr] = useState("");
@@ -105,6 +107,8 @@ export function ProjectsManager({
   const [progressPct, setProgressPct] = useState(100);
   const [contractValueOmr, setContractValueOmr] = useState("");
   const [showValuePublicly, setShowValuePublicly] = useState(false);
+  const [startDate, setStartDate] = useState("");
+  const [completionDate, setCompletionDate] = useState("");
   const [year, setYear] = useState("");
   const [isFeatured, setIsFeatured] = useState(false);
   const [publicationStatus, setPublicationStatus] = useState<PublicationStatus>("draft");
@@ -120,6 +124,8 @@ export function ProjectsManager({
     setTitleEn("");
     setSummaryAr("");
     setSummaryEn("");
+    setDescriptionAr("");
+    setDescriptionEn("");
     setServiceId("");
     setClientEntityId("");
     setGovernorateAr("");
@@ -130,6 +136,8 @@ export function ProjectsManager({
     setProgressPct(100);
     setContractValueOmr("");
     setShowValuePublicly(false);
+    setStartDate("");
+    setCompletionDate("");
     setYear("");
     setIsFeatured(false);
     setPublicationStatus("draft");
@@ -146,6 +154,8 @@ export function ProjectsManager({
     setTitleEn(row.titleEn);
     setSummaryAr(row.summaryAr);
     setSummaryEn(row.summaryEn);
+    setDescriptionAr(row.descriptionAr);
+    setDescriptionEn(row.descriptionEn);
     setServiceId(row.serviceId ?? "");
     setClientEntityId(row.clientEntityId ?? "");
     setGovernorateAr(row.governorateAr);
@@ -156,6 +166,8 @@ export function ProjectsManager({
     setProgressPct(row.progressPct);
     setContractValueOmr(row.contractValueOmr ?? "");
     setShowValuePublicly(row.showValuePublicly);
+    setStartDate(row.startDate ?? "");
+    setCompletionDate(row.completionDate ?? "");
     setYear(row.year ? String(row.year) : "");
     setIsFeatured(row.isFeatured);
     setPublicationStatus(row.publicationStatus as PublicationStatus);
@@ -196,8 +208,8 @@ export function ProjectsManager({
       titleEn,
       summaryAr,
       summaryEn,
-      descriptionAr: summaryAr,
-      descriptionEn: summaryEn,
+      descriptionAr: descriptionAr.trim() ? descriptionAr : summaryAr,
+      descriptionEn: descriptionEn.trim() ? descriptionEn : summaryEn,
       serviceId: serviceId || null,
       clientEntityId: clientEntityId || null,
       governorateAr,
@@ -208,8 +220,8 @@ export function ProjectsManager({
       progressPct: Number(progressPct) || 0,
       contractValueOmr: contractValueOmr || null,
       showValuePublicly,
-      startDate: null,
-      completionDate: null,
+      startDate: startDate || null,
+      completionDate: completionDate || null,
       year: year ? Number(year) : null,
       isFeatured,
       publicationStatus,
@@ -328,6 +340,58 @@ export function ProjectsManager({
             </div>
 
             <div className="space-y-1.5">
+              <Label htmlFor="proj-summary-ar">{isAr ? "الملخص (عربي)" : "Summary (Arabic)"}</Label>
+              <textarea
+                id="proj-summary-ar"
+                dir="rtl"
+                rows={2}
+                value={summaryAr}
+                onChange={(e) => setSummaryAr(e.target.value)}
+                className="w-full rounded-md border border-slate-300 bg-white p-2 text-sm"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="proj-summary-en">
+                {isAr ? "الملخص (إنجليزي)" : "Summary (English)"}
+              </Label>
+              <textarea
+                id="proj-summary-en"
+                dir="ltr"
+                rows={2}
+                value={summaryEn}
+                onChange={(e) => setSummaryEn(e.target.value)}
+                className="w-full rounded-md border border-slate-300 bg-white p-2 text-sm"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="proj-desc-ar">
+                {isAr ? "التفاصيل (عربي — اختياري)" : "Description (Arabic, Optional)"}
+              </Label>
+              <textarea
+                id="proj-desc-ar"
+                dir="rtl"
+                rows={2}
+                value={descriptionAr}
+                onChange={(e) => setDescriptionAr(e.target.value)}
+                className="w-full rounded-md border border-slate-300 bg-white p-2 text-sm"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="proj-desc-en">
+                {isAr ? "التفاصيل (إنجليزي — اختياري)" : "Description (English, Optional)"}
+              </Label>
+              <textarea
+                id="proj-desc-en"
+                dir="ltr"
+                rows={2}
+                value={descriptionEn}
+                onChange={(e) => setDescriptionEn(e.target.value)}
+                className="w-full rounded-md border border-slate-300 bg-white p-2 text-sm"
+              />
+            </div>
+
+            <div className="space-y-1.5">
               <Label htmlFor="proj-gov-ar">
                 {isAr ? "المحافظة (عربي)" : "Governorate (Arabic)"}
               </Label>
@@ -347,6 +411,33 @@ export function ProjectsManager({
                 dir="ltr"
                 value={governorateEn}
                 onChange={(e) => setGovernorateEn(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="proj-wilayat-ar">
+                {isAr
+                  ? "الولاية / الموقع (عربي — اختياري)"
+                  : "Wilayat / Location (Arabic, Optional)"}
+              </Label>
+              <Input
+                id="proj-wilayat-ar"
+                dir="rtl"
+                value={wilayatAr}
+                onChange={(e) => setWilayatAr(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="proj-wilayat-en">
+                {isAr
+                  ? "الولاية / الموقع (إنجليزي — اختياري)"
+                  : "Wilayat / Location (English, Optional)"}
+              </Label>
+              <Input
+                id="proj-wilayat-en"
+                dir="ltr"
+                value={wilayatEn}
+                onChange={(e) => setWilayatEn(e.target.value)}
               />
             </div>
 
@@ -418,6 +509,33 @@ export function ProjectsManager({
                   type="number"
                   value={year}
                   onChange={(e) => setYear(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="proj-start-date">
+                  {isAr ? "تاريخ البدء (اختياري)" : "Start Date (Optional)"}
+                </Label>
+                <Input
+                  id="proj-start-date"
+                  type="date"
+                  dir="ltr"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="proj-completion-date">
+                  {isAr ? "تاريخ الانتهاء (اختياري)" : "Completion Date (Optional)"}
+                </Label>
+                <Input
+                  id="proj-completion-date"
+                  type="date"
+                  dir="ltr"
+                  value={completionDate}
+                  onChange={(e) => setCompletionDate(e.target.value)}
                 />
               </div>
             </div>
