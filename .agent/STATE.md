@@ -1,11 +1,11 @@
-# Project State (updated: 2026-12-29 04:46 +02:00)
+# Project State (updated: 2026-12-29 18:42 +02:00)
 
 ## Goal
 Bilingual (Arabic RTL `/ar` default / English LTR `/en`) corporate website + confirmed unprefixed `/admin` CMS & Inquiry Inbox for **Al-Ta'lluq Golden Trad. & Cont. Est.** (Salalah, Oman; C.R. `1066362`, VAT `OM1100181500`).
 Stack locked in `tech-stack.md`: TypeScript (strict), Node.js 24 LTS, Next.js 16 (`16.5.3`, App Router), React 19, `pnpm` (`10.34.6`), Tailwind CSS v4, `shadcn/ui`, `next-intl` (`4.17.5`), React Hook Form (`7.94.0`) + Zod (`4.6.7`), PostgreSQL (Neon EU) + Drizzle ORM/Kit, Better Auth (2FA + DB `rateLimit`), Cloudflare R2 (EU public/private) + `sharp`, Resend (`6.51.2`), Turnstile, ESLint + Prettier, Vitest + Playwright, GitHub Actions, Vercel Pro (`fra1`).
 
 ## Plan file
-`plan.md` + `steps.md` (`changes.md` tracks v1→v2 delta; stack locked in `tech-stack.md`) | Current phase: **Milestones 1–5 Complete (Steps 1.1–5.3)**, awaiting **Milestone 6 (`[WAIT FOR CLIENT DETAILS FILE]`)**
+`plan.md` + `steps.md` + `DECISIONS.md` (`changes.md` tracks v1→v2 delta; stack locked in `tech-stack.md`) | Current phase: **Milestones 1–5 Complete (Steps 1.1–5.3)**; **Milestone 6 Step 6.1 Interim Decisions Recorded** (awaiting final client approval on Q5 EU hosting/domain, Q13 logo/OG assets, Q15 `/privacy` & optional contact fields)
 
 ## Done
 - Phase 1–2 & Pre-build Review — v1 PDF verified, reconciled `plan.md`, `tech-stack.md`, `review.md`, 29-step `steps.md` | `d7d681d`, `86e4e2c`, `60976cb`, `27f5219`
@@ -19,15 +19,16 @@ Stack locked in `tech-stack.md`: TypeScript (strict), Node.js 24 LTS, Next.js 16
 - **Full M1–M5 Verification on `a8bb6bf`** — Verified 2026-12-29: `git status` clean, `db:migrate` PASS, `db:seed` idempotent PASS, `typecheck` PASS, `lint` PASS (`0` errors), `format:check` PASS, Vitest **18/18 files / 107/107 tests PASS**, `next build` PASS, Playwright (`CI=true` prod `next start`) **47 passed, 9 skipped (0 failed)**, `pnpm test:release-gate` verified fail-closed on pre-M6 env/placeholders (`GET /api/health`, `/robots.txt`, `/sitemap.xml` PASS).
 
 ## In progress
-- None (Milestones 1–5 complete; awaiting client design choice & content intake file for Milestone 6).
+- **Step 6.1 (`steps.md` — Interim Baseline Recorded in `DECISIONS.md`):** All Q1–Q16 decisions documented with reversible interim defaults (`design-1`, `AL Talluq Golden` logo spelling, `show_admin_nav_link = false`, `show_royal_tribute = true`, publish 6 v2 completed projects at `100%` without inventing dates/locations, keep Seeb & Sadah `draft`, hide gallery & remove 3 placeholder gallery rows, blank WhatsApp/working hours/social links, Salalah-only office, hide fleet & news + remove 4 placeholder fleet rows, keep `/privacy` & unconfirmed `site_settings.placeholder_fields` warnings intact, zero paid/production resources created). Kept unchecked `- [ ]` in `steps.md` until final client approval on Q5 (domain + EU hosting), Q13 (logo/OG assets), and Q15 (`/privacy` & contact fields).
 
 ## Next (in order)
-1. **Step 6.1 (`steps.md`):** Record client sign-off on `plan.md` §10 Q1–Q16 (chosen `design-1..4`, official logo/spelling, WhatsApp/hours/social links, contract-value visibility, real project/gallery photos, EU Frankfurt PDPL confirmation).
-2. **Step 6.2 (`steps.md`):** Replace all placeholders strictly via `/admin` (zero code changes) until `/admin` Dashboard shows `0` placeholders & `0` incomplete translations and `pnpm test:release-gate` passes 100% green.
-3. **Step 6.3 (`steps.md`):** Deploy Vercel EU (`fra1`) staging + Neon EU + EU R2 + Resend staging for bilingual client UAT.
+1. **Step 6.2 — Interim `/admin` Pass (zero code changes):** Apply all confirmed interim decisions in `DECISIONS.md` strictly through `/admin` on the local dev database while preserving all unconfirmed placeholder warnings (`site_settings.placeholder_fields` & `/privacy` `is_placeholder = true`). Everything remains 1-click editable in `/admin` when client answers arrive.
+2. **Complete Step 6.1 & Step 6.2 (once client sends final answers/assets):** Record final approvals on Q5/Q13/Q15, clear remaining placeholders via `/admin` until `/admin` Dashboard shows `0` placeholders & `0` incomplete translations and `pnpm test:release-gate` passes 100% green.
+3. **Step 6.3 (`steps.md`):** Deploy Vercel EU (`fra1`) staging + Neon EU + EU R2 + Resend staging for bilingual client UAT (only after client approves hosting).
 4. **Milestone 7 (`steps.md` — Steps 7.1–7.3):** Cost sign-off, production provisioning/DNS/Firewall/cutover, backup restore drill, and handover.
 
 ## Decisions made (and why)
+- **Step 6.1 Interim Baseline (`DECISIONS.md`, 2026-12-29):** Reversible CMS-first baseline while awaiting final client sign-off: `active_theme = 'design-1'`, preferred logo spelling `AL Talluq Golden`, `show_admin_nav_link = false`, `show_royal_tribute = true`, v2 typo fixes approved, contract discrepancies internal DB only, publish 6 v2 completed projects at `100%` with no invented dates/locations, keep Seeb & Sadah `draft`, `show_gallery_section = false` + delete 3 placeholder gallery rows, blank WhatsApp/working hours/social links (Salalah-only), `show_fleet_section = false` + `show_news_section = false` + delete 4 placeholder fleet rows, keep `/privacy` marked `is_placeholder = true` and retain all unconfirmed `placeholder_fields` warnings until confirmed, create no paid/production resources, EU Frankfurt hosting planned but unconfirmed.
 - **Client-v2 approved content & visibility:** HQ `Muscat Business Centre – Mezzanine Floor`, `Al Markaz Al Tijari St, Salalah`, GPS `17.022600, 54.093090`, phone `+968 9224 4228`, VAT `OM1100181500`, CR `1066362`, confirmed founding year `2000` & email `altalluqgoldentraed@gmail.com` (not placeholders), hidden fax, exact 6 v2 services (4 capabilities each), GM message only (no `team_members`), 5 text-only classifications, 30 published / 8 draft projects (Seeb & Sadah draft, values hidden), hidden fleet section & client count KPI (3 KPIs shown).
 - **Security, SEO, contrast & release invariants (M4–M5):** Bootstrap-only `runSeed()`; `requireAuth` on every admin query/action/route; immediate session revocation + mandatory first-login password change; `pg_advisory_xact_lock` last-active-admin guard; HTTPS-only URLs; `.strict()` JSONB schemas; plain-text rendering (zero `dangerouslySetInnerHTML`); post-cache future-news gating; `org_nodes` cycle & draft-parent guards; R2-first PDPL erasure & 12-month `archived_at` private-CV purge; Strict Publish Translation Guard; `admin`-only destructive/settings/CSV/PDPL/users/audit; Turnstile zero-bypass (refused in prod with test keys); platform-only IP header (`x-vercel-forwarded-for`); streaming byte cap + field bounds; PII-free Resend alerts with timeout isolation; HSTS `max-age=63072000` only; env-only `SITE_URL`; automatic staging `noindex`; strictly read-only `pnpm test:release-gate` (`default_transaction_read_only=on`, zero secret printing, fail-closed on DB unreachable & published test records); WCAG 2.1 AA contrast tokens (`--theme-accent-text`, `--theme-brand-accent`, `--theme-on-brand-accent`).
 - **Core stack & guardrails:** `pnpm@10.34.6`, ESLint `9.39.5`, TypeScript `5.9.3`, Next.js 16 `src/proxy.ts` + 2-arg `revalidateTag`, Vitest `fileParallelism: false`, Playwright `workers: 1`, committed `AGENTS.md`, gitignored `client*.pdf` / `site-data*/` / `content*.md` / `.env*` / `.local-storage/`, EU Frankfurt co-location (`fra1` + Neon EU + R2 EU).
@@ -44,7 +45,7 @@ Stack locked in `tech-stack.md`: TypeScript (strict), Node.js 24 LTS, Next.js 16
 - Local dev server (uses gitignored `.env.local` on `altalluq_dev`): `pnpm dev`
 
 ## Key files
-- `steps.md`, `plan.md`, `tech-stack.md`, `changes.md`: Execution checklist, architecture, locked stack, and v1→v2 delta.
+- `steps.md`, `plan.md`, `tech-stack.md`, `changes.md`, `DECISIONS.md`: Execution checklist, architecture, locked stack, v1→v2 delta, and Step 6.1 Q1–Q16 decisions.
 - `drizzle/0000..0003_*.sql`, `src/db/schema/`, `src/db/{seed,seed-data}.ts`: PostgreSQL schema, migrations, and bootstrap-only v2 seed.
 - `src/lib/{auth,auth-guard,auth-client,health,release-gate}.ts`, `src/lib/security/*`, `src/lib/seo/*`, `src/lib/email/resend.ts`, `src/lib/inquiries/submit.ts`, `src/lib/storage/*`, `src/lib/validation/*`, `src/lib/admin/*`: Auth, security, release gate, SEO, Resend, inquiry pipeline, R2/`sharp` media, and admin services/actions.
 - `next.config.ts`, `src/styles/themes.css`, `src/app/{globals.css,icon.svg,sitemap.ts,robots.ts}`, `src/app/[locale]/**`, `src/app/admin/**`, `src/app/api/**`, `src/components/**`: Themes, security headers, SEO, public pages, admin portal, and APIs.
