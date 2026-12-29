@@ -268,7 +268,14 @@ In Cloudflare Dashboard → `al-talluq.com` → **Security → WAF → Rate limi
    - Store the **private identity key (`AGE-SECRET-KEY-1...`) strictly OFF the client PC** (password manager + encrypted offline backup).
    - Copy **ONLY the public recipient key (`age1...`)** to the client PC.
 
-2. **Create `C:\srv\altalluq\.env.backup.local`** (separate from `.env.production.local` so the web app account `NT SERVICE\AlTalluqWeb` cannot access backup credentials; re-run `setup-host.ps1` or `icacls` to lock it strictly to `SYSTEM` and `Administrators`):
+2. **Create a Healthchecks.io dead-man's-switch check (Free tier — alerts on both failed AND missed backups):**
+   - Create a free account at `https://healthchecks.io` and click **Add Check**.
+   - Name: `altalluq-daily-backup`
+   - Schedule: **Period = `1 day`**, **Grace Time = `2 hours`** (or Cron `0 3 * * *` in `Asia/Muscat` timezone with a `2 hour` grace period to match the `03:00` Windows Task Scheduler job).
+   - Under **Integrations**, enable **Email** alerts to your ops/admin address.
+   - Copy the unique ping URL (`https://hc-ping.com/<YOUR-CHECK-UUID>`). **Never commit this URL to git** — store it only in `C:\srv\altalluq\.env.backup.local` below.
+
+3. **Create `C:\srv\altalluq\.env.backup.local`** (separate from `.env.production.local` so the web app account `NT SERVICE\AlTalluqWeb` cannot access backup credentials; re-run `setup-host.ps1` or `icacls` to lock it strictly to `SYSTEM` and `Administrators`):
    ```env
    BACKUP_DATABASE_URL="postgresql://altalluq_app:REPLACE_WITH_STRONG_DB_PASSWORD@127.0.0.1:5432/altalluq_prod"
    BACKUP_AGE_PUBLIC_KEY="age1REPLACE_WITH_PUBLIC_RECIPIENT_KEY_ONLY"
@@ -277,10 +284,12 @@ In Cloudflare Dashboard → `al-talluq.com` → **Security → WAF → Rate limi
    BACKUP_R2_SECRET_ACCESS_KEY="YOUR_BACKUPS_ONLY_R2_SECRET_ACCESS_KEY"
    BACKUP_R2_BUCKET="altalluq-backups-eu"
    BACKUP_R2_PREFIX="daily"
+   # Optional Healthchecks.io dead-man's-switch ping URL (never commit to git)
+   BACKUP_HEALTHCHECK_URL="https://hc-ping.com/REPLACE_WITH_YOUR_CHECK_UUID"
    ```
-   > [`scripts/windows/backup-db.ps1`](../scripts/windows/backup-db.ps1) fails closed if `BACKUP_AGE_PUBLIC_KEY` ever contains `AGE-SECRET-KEY-`.
+   > [`scripts/windows/backup-db.ps1`](../scripts/windows/backup-db.ps1) fails closed if `BACKUP_AGE_PUBLIC_KEY` ever contains `AGE-SECRET-KEY-`. When `BACKUP_HEALTHCHECK_URL` is configured, it sends a `POST` ping to `<url>` after R2 upload verification succeeds or `<url>/fail` if any backup step throws; if the ping itself fails (e.g., transient network issue), the script logs a warning and **never** fails the backup.
 
-3. **Test one manual backup and register the daily Windows Task Scheduler job (`03:00` local time under `SYSTEM`):**
+4. **Test one manual backup and register the daily Windows Task Scheduler job (`03:00` local time under `SYSTEM`):**
    ```powershell
    powershell -ExecutionPolicy Bypass -File C:\srv\altalluq\scripts\windows\backup-db.ps1
 
@@ -290,9 +299,11 @@ In Cloudflare Dashboard → `al-talluq.com` → **Security → WAF → Rate limi
    $settings  = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 1)
    Register-ScheduledTask -TaskName "AlTalluqDailyBackup" -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force
    ```
-   Confirm the `altalluq-backups-eu` Object Lifecycle Rule `expire-daily-backups-30d` (Phase 1.2) is **Enabled** on prefix `daily/` so encrypted archives expire automatically after **30 days**.
+   Confirm:
+   - The `altalluq-backups-eu` Object Lifecycle Rule `expire-daily-backups-30d` (Phase 1.2) is **Enabled** on prefix `daily/` so encrypted archives expire automatically after **30 days**.
+   - The manual run turns your `altalluq-daily-backup` check **Up (green)** in Healthchecks.io (and you can optionally verify failure alerting by triggering a test failure against a dummy non-production env file before enabling the daily schedule).
 
-4. **Non-Destructive Restore Drill & Tamper Detection Check (Step 7.3):**
+5. **Non-Destructive Restore Drill & Tamper Detection Check (Step 7.3):**
    Run [`scripts/windows/restore-drill.ps1`](../scripts/windows/restore-drill.ps1), supplying your off-PC `age` identity key ONLY for the duration of the drill (either `-IdentityFile` from removable media, or omit `-IdentityFile` to paste interactively into a masked prompt that is zero-overwritten and deleted in `finally`):
    ```powershell
    powershell -ExecutionPolicy Bypass -File C:\srv\altalluq\scripts\windows\restore-drill.ps1 `
@@ -305,7 +316,7 @@ In Cloudflare Dashboard → `al-talluq.com` → **Security → WAF → Rate limi
    - Optionally re-applies off-PC PDPL erasure tombstones (`-ErasureLedgerBucket altalluq-private-eu`)
    - Verifies table row counts and drops `altalluq_restore_test` + temp files in `finally`
 
-5. **Real Production Disaster Recovery (`scripts/windows/restore-prod.ps1`):**
+6. **Real Production Disaster Recovery (`scripts/windows/restore-prod.ps1`):**
    If `altalluq_prod` is corrupted or rebuilt on a replacement Windows PC, run [`scripts/windows/restore-prod.ps1`](../scripts/windows/restore-prod.ps1) in **PowerShell (Administrator)** with your off-PC `age` decryption key:
    ```powershell
    powershell -ExecutionPolicy Bypass -File C:\srv\altalluq\scripts\windows\restore-prod.ps1 `

@@ -15,6 +15,9 @@
   - Deletes the plaintext dump immediately after encryption and removes all temporary
     files + process-scoped credentials inside a `finally` block.
   - Verifies the uploaded object size in R2 via `aws s3api head-object`.
+  - Optionally pings a Healthchecks.io dead-man's-switch URL (`BACKUP_HEALTHCHECK_URL`
+    in `.env.backup.local`, never stored in git) on success or `/fail` on error.
+    A failed monitoring ping logs a warning and NEVER fails the backup.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File C:\srv\altalluq\scripts\windows\backup-db.ps1
@@ -68,58 +71,115 @@ function Assert-ToolExists([string]$ToolName) {
   }
 }
 
-Assert-ToolExists "pg_dump"
-Assert-ToolExists "age"
-Assert-ToolExists "aws"
+function Send-HealthcheckPing {
+  param(
+    [string]$BaseUrl,
+    [ValidateSet("success", "fail")]
+    [string]$Status,
+    [string]$Message = ""
+  )
 
-$cfg = Read-DotEnvFile -Path $EnvFile
+  if (-not $BaseUrl -or $BaseUrl.Trim().Length -eq 0) {
+    return
+  }
 
-$dbUrl          = Get-ConfigValue -FileVars $cfg -Name "BACKUP_DATABASE_URL" -Required
-$agePublicKey   = Get-ConfigValue -FileVars $cfg -Name "BACKUP_AGE_PUBLIC_KEY" -Required
-$r2AccountId    = Get-ConfigValue -FileVars $cfg -Name "BACKUP_R2_ACCOUNT_ID" -Required
-$r2AccessKeyId  = Get-ConfigValue -FileVars $cfg -Name "BACKUP_R2_ACCESS_KEY_ID" -Required
-$r2SecretKey    = Get-ConfigValue -FileVars $cfg -Name "BACKUP_R2_SECRET_ACCESS_KEY" -Required
-$r2Bucket       = Get-ConfigValue -FileVars $cfg -Name "BACKUP_R2_BUCKET" -DefaultValue "altalluq-backups-eu"
-$configuredPref = Get-ConfigValue -FileVars $cfg -Name "BACKUP_R2_PREFIX" -DefaultValue $Prefix
-$cleanPrefix    = $configuredPref.Trim("/")
+  $trimmed = $BaseUrl.Trim().TrimEnd("/")
+  if ($trimmed -notmatch "^https://[^\s]+$") {
+    Write-Warning "[$(Get-Date -Format 'u')] Ignoring BACKUP_HEALTHCHECK_URL: must be a valid https:// URL."
+    return
+  }
 
-# Enforce public-key-only invariant on the client PC
-if ($agePublicKey -match "AGE-SECRET-KEY-") {
-  throw "SECURITY FAILURE: BACKUP_AGE_PUBLIC_KEY contains a private age identity key. Store ONLY the public 'age1...' recipient key on the client PC; keep the decryption key strictly off-PC."
+  $targetUrl = if ($Status -eq "fail") { "$trimmed/fail" } else { $trimmed }
+
+  # Redact any embedded URI credentials before sending diagnostic text
+  $safeBody = ""
+  if ($Message) {
+    $safeBody = [regex]::Replace($Message, "([a-zA-Z][a-zA-Z0-9+.-]*://)[^/\s@]+@", '$1***@')
+    $safeBody = $safeBody -replace [regex]::Escape($trimmed), "<redacted-healthcheck-url>"
+    if ($safeBody.Length -gt 500) {
+      $safeBody = $safeBody.Substring(0, 500)
+    }
+  }
+
+  try {
+    # Ensure TLS 1.2 is enabled on Windows PowerShell 5.1 (safe no-op on PowerShell 7+)
+    if ($PSVersionTable.PSVersion.Major -lt 6) {
+      [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    }
+
+    $requestParams = @{
+      Uri             = $targetUrl
+      Method          = "Post"
+      Body            = $safeBody
+      ContentType     = "text/plain; charset=utf-8"
+      TimeoutSec      = 15
+      UseBasicParsing = $true
+      ErrorAction     = "Stop"
+    }
+    Invoke-WebRequest @requestParams | Out-Null
+    Write-Host "[$(Get-Date -Format 'u')] Healthchecks.io $Status ping sent."
+  }
+  catch {
+    # Never fail the backup (or mask the original backup error) if the monitoring ping fails.
+    $pingErr = $_.Exception.Message -replace [regex]::Escape($trimmed), "<redacted-healthcheck-url>"
+    Write-Warning "[$(Get-Date -Format 'u')] Healthchecks.io $Status ping failed (non-fatal): $pingErr"
+  }
 }
-if ($agePublicKey -notmatch "^age1[0-9a-z]{50,}$") {
-  throw "Invalid BACKUP_AGE_PUBLIC_KEY format. Expected an 'age1...' public recipient key from age-keygen."
-}
-if ($r2AccountId -notmatch "^[0-9a-fA-F]{16,}$") {
-  throw "Invalid BACKUP_R2_ACCOUNT_ID format."
-}
-if (-not $cleanPrefix) {
-  throw "Backup R2 prefix must not be empty (expected 'daily' to match the 30-day R2 lifecycle rule)."
-}
 
-$timestampUtc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd-HHmmss'Z'")
-$baseName     = "altalluq-$timestampUtc.dump"
-$encFileName  = "$baseName.age"
-$objectKey    = "$cleanPrefix/$encFileName"
-$endpointUrl  = "https://$r2AccountId.eu.r2.cloudflarestorage.com"
+$cfg            = Read-DotEnvFile -Path $EnvFile
+$healthcheckUrl = Get-ConfigValue -FileVars $cfg -Name "BACKUP_HEALTHCHECK_URL" -DefaultValue ""
 
-$workDir = Join-Path ([System.IO.Path]::GetTempPath()) ("altalluq-backup-" + [System.Guid]::NewGuid().ToString("N"))
-New-Item -ItemType Directory -Path $workDir -Force | Out-Null
-
-# Restrict temp working directory ACL to current user/SYSTEM and Administrators (on Windows)
-if ($env:OS -eq "Windows_NT") {
-  & icacls $workDir /inheritance:r /grant:r "SYSTEM:(OI)(CI)(F)" /grant:r "Administrators:(OI)(CI)(F)" | Out-Null
-}
-
-$dumpPath = Join-Path $workDir $baseName
-$encPath  = Join-Path $workDir $encFileName
-
+$workDir       = $null
 $prevAwsKey    = $env:AWS_ACCESS_KEY_ID
 $prevAwsSecret = $env:AWS_SECRET_ACCESS_KEY
 $prevAwsRegion = $env:AWS_DEFAULT_REGION
 $prevAwsImds   = $env:AWS_EC2_METADATA_DISABLED
 
 try {
+  Assert-ToolExists "pg_dump"
+  Assert-ToolExists "age"
+  Assert-ToolExists "aws"
+
+  $dbUrl          = Get-ConfigValue -FileVars $cfg -Name "BACKUP_DATABASE_URL" -Required
+  $agePublicKey   = Get-ConfigValue -FileVars $cfg -Name "BACKUP_AGE_PUBLIC_KEY" -Required
+  $r2AccountId    = Get-ConfigValue -FileVars $cfg -Name "BACKUP_R2_ACCOUNT_ID" -Required
+  $r2AccessKeyId  = Get-ConfigValue -FileVars $cfg -Name "BACKUP_R2_ACCESS_KEY_ID" -Required
+  $r2SecretKey    = Get-ConfigValue -FileVars $cfg -Name "BACKUP_R2_SECRET_ACCESS_KEY" -Required
+  $r2Bucket       = Get-ConfigValue -FileVars $cfg -Name "BACKUP_R2_BUCKET" -DefaultValue "altalluq-backups-eu"
+  $configuredPref = Get-ConfigValue -FileVars $cfg -Name "BACKUP_R2_PREFIX" -DefaultValue $Prefix
+  $cleanPrefix    = $configuredPref.Trim("/")
+
+  # Enforce public-key-only invariant on the client PC
+  if ($agePublicKey -match "AGE-SECRET-KEY-") {
+    throw "SECURITY FAILURE: BACKUP_AGE_PUBLIC_KEY contains a private age identity key. Store ONLY the public 'age1...' recipient key on the client PC; keep the decryption key strictly off-PC."
+  }
+  if ($agePublicKey -notmatch "^age1[0-9a-z]{50,}$") {
+    throw "Invalid BACKUP_AGE_PUBLIC_KEY format. Expected an 'age1...' public recipient key from age-keygen."
+  }
+  if ($r2AccountId -notmatch "^[0-9a-fA-F]{16,}$") {
+    throw "Invalid BACKUP_R2_ACCOUNT_ID format."
+  }
+  if (-not $cleanPrefix) {
+    throw "Backup R2 prefix must not be empty (expected 'daily' to match the 30-day R2 lifecycle rule)."
+  }
+
+  $timestampUtc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd-HHmmss'Z'")
+  $baseName     = "altalluq-$timestampUtc.dump"
+  $encFileName  = "$baseName.age"
+  $objectKey    = "$cleanPrefix/$encFileName"
+  $endpointUrl  = "https://$r2AccountId.eu.r2.cloudflarestorage.com"
+
+  $workDir = Join-Path ([System.IO.Path]::GetTempPath()) ("altalluq-backup-" + [System.Guid]::NewGuid().ToString("N"))
+  New-Item -ItemType Directory -Path $workDir -Force | Out-Null
+
+  # Restrict temp working directory ACL to current user/SYSTEM and Administrators (on Windows)
+  if ($env:OS -eq "Windows_NT") {
+    & icacls $workDir /inheritance:r /grant:r "SYSTEM:(OI)(CI)(F)" /grant:r "Administrators:(OI)(CI)(F)" | Out-Null
+  }
+
+  $dumpPath = Join-Path $workDir $baseName
+  $encPath  = Join-Path $workDir $encFileName
+
   Write-Host "[$(Get-Date -Format 'u')] Starting PostgreSQL custom-format dump..."
   & pg_dump --format=custom --compress=9 --no-owner --no-privileges --file=$dumpPath $dbUrl
   if ($LASTEXITCODE -ne 0) {
@@ -173,7 +233,13 @@ try {
     throw "Uploaded backup size mismatch: local=$($encFileInfo.Length), remote=$remoteBytes."
   }
 
-  Write-Host "[$(Get-Date -Format 'u')] Backup verified OK: s3://$r2Bucket/$objectKey ($remoteBytes bytes, sha256=$sha256)" -ForegroundColor Green
+  $summary = "Backup verified OK: s3://$r2Bucket/$objectKey ($remoteBytes bytes, sha256=$sha256)"
+  Write-Host "[$(Get-Date -Format 'u')] $summary" -ForegroundColor Green
+  Send-HealthcheckPing -BaseUrl $healthcheckUrl -Status "success" -Message $summary
+}
+catch {
+  Send-HealthcheckPing -BaseUrl $healthcheckUrl -Status "fail" -Message $_.Exception.Message
+  throw
 }
 finally {
   $env:AWS_ACCESS_KEY_ID         = $prevAwsKey
@@ -181,7 +247,7 @@ finally {
   $env:AWS_DEFAULT_REGION        = $prevAwsRegion
   $env:AWS_EC2_METADATA_DISABLED = $prevAwsImds
 
-  if (Test-Path -LiteralPath $workDir) {
+  if ($workDir -and (Test-Path -LiteralPath $workDir)) {
     Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
   }
 }
