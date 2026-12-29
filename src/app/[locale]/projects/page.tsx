@@ -1,8 +1,10 @@
+import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import {
   ProjectsExplorer,
   type ProjectsInitialFilters,
 } from "@/components/projects/projects-explorer";
+import { JsonLd } from "@/components/seo/json-ld";
 import type { AppLocale } from "@/i18n/routing";
 import {
   getPublicClientEntities,
@@ -10,6 +12,29 @@ import {
   getPublicServices,
   getPublicSiteSettings,
 } from "@/lib/queries/public";
+import { buildBreadcrumbJsonLd } from "@/lib/seo/json-ld";
+import { buildLocalizedPageMetadata } from "@/lib/seo/metadata";
+
+export async function generateMetadata({
+  params,
+}: Readonly<{
+  params: Promise<{ locale: string }>;
+}>): Promise<Metadata> {
+  const { locale: rawLocale } = await params;
+  const locale: AppLocale = rawLocale === "en" ? "en" : "ar";
+  const [tProjects, settings] = await Promise.all([
+    getTranslations({ locale, namespace: "projects" }),
+    getPublicSiteSettings(),
+  ]);
+
+  return buildLocalizedPageMetadata({
+    locale,
+    path: "/projects",
+    title: tProjects("eyebrow"),
+    description: tProjects("subtitle"),
+    settings,
+  });
+}
 
 function readParam(value: string | string[] | undefined): string {
   if (typeof value === "string") return value;
@@ -28,8 +53,9 @@ export default async function ProjectsPage({
   const locale: AppLocale = rawLocale === "en" ? "en" : "ar";
   setRequestLocale(locale);
 
-  const [tProjects, settings, projectsList, servicesList, clientsList] = await Promise.all([
+  const [tProjects, tNav, settings, projectsList, servicesList, clientsList] = await Promise.all([
     getTranslations("projects"),
+    getTranslations("nav"),
     getPublicSiteSettings(),
     getPublicProjects(),
     getPublicServices(),
@@ -64,8 +90,17 @@ export default async function ProjectsPage({
     view: readParam(resolvedSearchParams.view) === "table" ? "table" : "grid",
   };
 
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd({
+    locale,
+    items: [
+      { name: tNav("home"), path: "" },
+      { name: tNav("projects"), path: "/projects" },
+    ],
+  });
+
   return (
     <main>
+      <JsonLd data={breadcrumbJsonLd} />
       <section className="border-b border-line bg-brand py-16 text-on-brand md:py-20">
         <div className="theme-container space-y-4">
           <p className="text-xs font-bold uppercase tracking-wider text-accent">

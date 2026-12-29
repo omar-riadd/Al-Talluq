@@ -1,8 +1,33 @@
+import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { JsonLd } from "@/components/seo/json-ld";
 import type { AppLocale } from "@/i18n/routing";
 import { BidiLtr } from "@/lib/format";
 import { getPublicContentBlockByKey, getPublicSiteSettings } from "@/lib/queries/public";
+import { buildBreadcrumbJsonLd } from "@/lib/seo/json-ld";
+import { buildLocalizedPageMetadata } from "@/lib/seo/metadata";
 import { PDPL_CONSENT_VERSION } from "@/lib/validation/inquiry";
+
+export async function generateMetadata({
+  params,
+}: Readonly<{
+  params: Promise<{ locale: string }>;
+}>): Promise<Metadata> {
+  const { locale: rawLocale } = await params;
+  const locale: AppLocale = rawLocale === "en" ? "en" : "ar";
+  const [tPrivacy, settings] = await Promise.all([
+    getTranslations({ locale, namespace: "privacy" }),
+    getPublicSiteSettings(),
+  ]);
+
+  return buildLocalizedPageMetadata({
+    locale,
+    path: "/privacy",
+    title: tPrivacy("title"),
+    description: tPrivacy("subtitle"),
+    settings,
+  });
+}
 
 export default async function PrivacyPolicyPage({
   params,
@@ -13,8 +38,9 @@ export default async function PrivacyPolicyPage({
   const locale: AppLocale = rawLocale === "en" ? "en" : "ar";
   setRequestLocale(locale);
 
-  const [tPrivacy, tCommon, policyBlock, settings] = await Promise.all([
+  const [tPrivacy, tNav, tCommon, policyBlock, settings] = await Promise.all([
     getTranslations("privacy"),
+    getTranslations("nav"),
     getTranslations("common"),
     getPublicContentBlockByKey("privacy_policy"),
     getPublicSiteSettings(),
@@ -27,9 +53,17 @@ export default async function PrivacyPolicyPage({
     : tPrivacy("title");
   const body = policyBlock ? (locale === "ar" ? policyBlock.bodyAr : policyBlock.bodyEn) : "";
   const telHref = `tel:${settings.phone.replace(/\s+/g, "")}`;
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd({
+    locale,
+    items: [
+      { name: tNav("home"), path: "" },
+      { name: tNav("privacy"), path: "/privacy" },
+    ],
+  });
 
   return (
     <main>
+      <JsonLd data={breadcrumbJsonLd} />
       <section className="border-b border-line bg-brand py-16 text-on-brand md:py-20">
         <div className="theme-container space-y-4">
           <p className="text-xs font-bold uppercase tracking-wider text-accent">

@@ -1,6 +1,8 @@
+import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { FeaturedProjectsSection } from "@/components/home/featured-projects-section";
 import { PlaceholderFrame } from "@/components/placeholder-frame";
+import { JsonLd } from "@/components/seo/json-ld";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { BidiLtr, formatDate } from "@/lib/format";
@@ -14,6 +16,30 @@ import {
   getPublicServices,
   getPublicSiteSettings,
 } from "@/lib/queries/public";
+import { buildOrganizationJsonLd } from "@/lib/seo/json-ld";
+import { buildLocalizedPageMetadata } from "@/lib/seo/metadata";
+
+export async function generateMetadata({
+  params,
+}: Readonly<{
+  params: Promise<{ locale: string }>;
+}>): Promise<Metadata> {
+  const { locale: rawLocale } = await params;
+  const locale: AppLocale = rawLocale === "en" ? "en" : "ar";
+  const settings = await getPublicSiteSettings();
+  const companyName = locale === "ar" ? settings.companyNameAr : settings.companyNameEn;
+  const heroTitle = locale === "ar" ? settings.heroTitleAr : settings.heroTitleEn;
+  const heroSubtitle = locale === "ar" ? settings.heroSubtitleAr : settings.heroSubtitleEn;
+
+  return buildLocalizedPageMetadata({
+    locale,
+    path: "",
+    title: companyName,
+    description: heroSubtitle || heroTitle || companyName,
+    settings,
+    useAbsoluteTitle: true,
+  });
+}
 
 export default async function LocaleHomePage({
   params,
@@ -70,9 +96,11 @@ export default async function LocaleHomePage({
   ];
 
   const telHref = `tel:${settings.phone.replace(/\s+/g, "")}`;
+  const organizationJsonLd = buildOrganizationJsonLd({ locale, settings });
 
   return (
     <main>
+      <JsonLd data={organizationJsonLd} />
       {/* 1. Theme-Adaptive Hero */}
       <section className="relative overflow-hidden border-b border-line bg-brand text-on-brand">
         <div className="theme-container grid items-center gap-10 py-16 md:py-24 lg:grid-cols-12">

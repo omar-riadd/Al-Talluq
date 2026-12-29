@@ -4,15 +4,23 @@ import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
-import { getLocaleDir, routing } from "@/i18n/routing";
+import { getLocaleDir, routing, type AppLocale } from "@/i18n/routing";
+import { getPublicSiteSettings } from "@/lib/queries/public";
 import { getPublicShellSettings } from "@/lib/queries/shell";
+import { buildLocaleLayoutMetadata } from "@/lib/seo/metadata";
 import { THEME_FONT_CLASSNAMES } from "@/lib/themes/fonts";
 import "../globals.css";
 
-export const metadata: Metadata = {
-  title: "Al-Ta'lluq Golden Trad. & Cont. Est.",
-  description: "مؤسسة التألق الذهبية للتجارة والمقاولات — Al-Ta'lluq Golden Trad. & Cont. Est.",
-};
+export async function generateMetadata({
+  params,
+}: Readonly<{
+  params: Promise<{ locale: string }>;
+}>): Promise<Metadata> {
+  const { locale: rawLocale } = await params;
+  const locale: AppLocale = rawLocale === "en" ? "en" : "ar";
+  const settings = await getPublicSiteSettings();
+  return buildLocaleLayoutMetadata({ locale, settings });
+}
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));

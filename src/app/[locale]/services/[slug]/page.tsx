@@ -1,9 +1,50 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { JsonLd } from "@/components/seo/json-ld";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { BidiLtr } from "@/lib/format";
-import { getPublicProjects, getPublicServiceBySlug } from "@/lib/queries/public";
+import {
+  getPublicProjects,
+  getPublicServiceBySlug,
+  getPublicSiteSettings,
+} from "@/lib/queries/public";
+import { buildBreadcrumbJsonLd, buildServiceJsonLd } from "@/lib/seo/json-ld";
+import { buildLocalizedPageMetadata } from "@/lib/seo/metadata";
+
+export async function generateMetadata({
+  params,
+}: Readonly<{
+  params: Promise<{ locale: string; slug: string }>;
+}>): Promise<Metadata> {
+  const { locale: rawLocale, slug } = await params;
+  const locale: AppLocale = rawLocale === "en" ? "en" : "ar";
+  const [service, settings] = await Promise.all([
+    getPublicServiceBySlug(slug),
+    getPublicSiteSettings(),
+  ]);
+
+  if (!service) {
+    return buildLocalizedPageMetadata({
+      locale,
+      path: `/services/${slug}`,
+      title: locale === "ar" ? "الخدمة غير موجودة" : "Service Not Found",
+      description: "",
+      settings,
+      noIndex: true,
+    });
+  }
+
+  return buildLocalizedPageMetadata({
+    locale,
+    path: `/services/${service.slug}`,
+    title: locale === "ar" ? service.titleAr : service.titleEn,
+    description: locale === "ar" ? service.summaryAr : service.summaryEn,
+    settings,
+    ogImageUrl: service.coverMedia?.publicUrl ?? null,
+  });
+}
 
 export default async function ServiceDetailPage({
   params,
@@ -14,13 +55,17 @@ export default async function ServiceDetailPage({
   const locale: AppLocale = rawLocale === "en" ? "en" : "ar";
   setRequestLocale(locale);
 
-  const service = await getPublicServiceBySlug(slug);
+  const [service, settings] = await Promise.all([
+    getPublicServiceBySlug(slug),
+    getPublicSiteSettings(),
+  ]);
   if (!service) {
     notFound();
   }
 
-  const [tServices, tStatus, linkedProjects] = await Promise.all([
+  const [tServices, tNav, tStatus, linkedProjects] = await Promise.all([
     getTranslations("services"),
+    getTranslations("nav"),
     getTranslations("projectStatus"),
     getPublicProjects({ serviceSlug: service.slug }),
   ]);
@@ -30,8 +75,20 @@ export default async function ServiceDetailPage({
   const description = locale === "ar" ? service.descriptionAr : service.descriptionEn;
   const capabilities = locale === "ar" ? service.capabilitiesAr : service.capabilitiesEn;
 
+  const serviceJsonLd = buildServiceJsonLd({ locale, service, settings });
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd({
+    locale,
+    items: [
+      { name: tNav("home"), path: "" },
+      { name: tNav("services"), path: "/services" },
+      { name: title, path: `/services/${service.slug}` },
+    ],
+  });
+
   return (
     <main>
+      <JsonLd data={serviceJsonLd} />
+      <JsonLd data={breadcrumbJsonLd} />
       <section className="border-b border-line bg-brand py-16 text-on-brand md:py-20">
         <div className="theme-container space-y-4">
           <Link

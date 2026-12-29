@@ -229,7 +229,7 @@
     - Wire `/contact` (and Home contact CTA) React Hook Form UI to `POST /api/inquiries` with localized validation/error/success feedback.
   - **Verify:** Vitest + Playwright tests prove valid submission saves to DB, appears in `/admin/inquiries`, and triggers Resend (mocked in CI); invalid Turnstile, missing PDPL consent, non-PDF or `> 4 MB` files (`400`), and burst requests (`429`) are rejected.
 
-- [ ] **Step 5.2 — Security Headers, `/api/health`, SEO (`hreflang`, JSON-LD, Sitemap, Robots)**
+- [x] **Step 5.2 — Security Headers, `/api/health`, SEO (`hreflang`, JSON-LD, Sitemap, Robots)** (done: 2026-12-29)
   - **Goal:** Harden HTTP headers and optimize bilingual Oman/GCC search visibility.
   - **Actions:**
     - Configure security headers in `next.config.ts`: strict CSP, `Strict-Transport-Security`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`.

@@ -1,10 +1,35 @@
+import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { JsonLd } from "@/components/seo/json-ld";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { formatDate } from "@/lib/format";
 import { getPublicNewsPosts, getPublicSiteSettings } from "@/lib/queries/public";
+import { buildBreadcrumbJsonLd } from "@/lib/seo/json-ld";
+import { buildLocalizedPageMetadata } from "@/lib/seo/metadata";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: Readonly<{
+  params: Promise<{ locale: string }>;
+}>): Promise<Metadata> {
+  const { locale: rawLocale } = await params;
+  const locale: AppLocale = rawLocale === "en" ? "en" : "ar";
+  const [tNews, settings] = await Promise.all([
+    getTranslations({ locale, namespace: "news" }),
+    getPublicSiteSettings(),
+  ]);
+
+  return buildLocalizedPageMetadata({
+    locale,
+    path: "/news",
+    title: tNews("eyebrow"),
+    description: tNews("subtitle"),
+    settings,
+  });
+}
 
 export default async function NewsPage({
   params,
@@ -15,17 +40,26 @@ export default async function NewsPage({
   const locale: AppLocale = rawLocale === "en" ? "en" : "ar";
   setRequestLocale(locale);
 
-  const [tNews, tEmpty, settings, posts] = await Promise.all([
+  const [tNews, tNav, tEmpty, settings, posts] = await Promise.all([
     getTranslations("news"),
+    getTranslations("nav"),
     getTranslations("emptyStates"),
     getPublicSiteSettings(),
     getPublicNewsPosts(),
   ]);
 
   const visiblePosts = settings.showNewsSection ? posts : [];
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd({
+    locale,
+    items: [
+      { name: tNav("home"), path: "" },
+      { name: tNav("news"), path: "/news" },
+    ],
+  });
 
   return (
     <main>
+      <JsonLd data={breadcrumbJsonLd} />
       <section className="border-b border-line bg-brand py-16 text-on-brand md:py-20">
         <div className="theme-container space-y-4">
           <p className="text-xs font-bold uppercase tracking-wider text-accent">

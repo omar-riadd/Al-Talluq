@@ -1,5 +1,7 @@
+import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { InquiryForm } from "@/components/contact/inquiry-form";
+import { JsonLd } from "@/components/seo/json-ld";
 import type { AppLocale } from "@/i18n/routing";
 import { BidiLtr } from "@/lib/format";
 import {
@@ -8,8 +10,31 @@ import {
   getPublicSiteSettings,
 } from "@/lib/queries/public";
 import { resolveTurnstileSiteKey } from "@/lib/security/turnstile";
+import { buildBreadcrumbJsonLd } from "@/lib/seo/json-ld";
+import { buildLocalizedPageMetadata } from "@/lib/seo/metadata";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: Readonly<{
+  params: Promise<{ locale: string }>;
+}>): Promise<Metadata> {
+  const { locale: rawLocale } = await params;
+  const locale: AppLocale = rawLocale === "en" ? "en" : "ar";
+  const [tContact, settings] = await Promise.all([
+    getTranslations({ locale, namespace: "contact" }),
+    getPublicSiteSettings(),
+  ]);
+
+  return buildLocalizedPageMetadata({
+    locale,
+    path: "/contact",
+    title: tContact("eyebrow"),
+    description: tContact("subtitle"),
+    settings,
+  });
+}
 
 export default async function ContactPage({
   params,
@@ -22,8 +47,9 @@ export default async function ContactPage({
 
   const turnstileSiteKey = resolveTurnstileSiteKey();
 
-  const [tContact, tCommon, settings, services, directionsBlock] = await Promise.all([
+  const [tContact, tNav, tCommon, settings, services, directionsBlock] = await Promise.all([
     getTranslations("contact"),
+    getTranslations("nav"),
     getTranslations("common"),
     getPublicSiteSettings(),
     getPublicServices(),
@@ -38,9 +64,17 @@ export default async function ContactPage({
       : directionsBlock.bodyEn
     : null;
   const telHref = `tel:${settings.phone.replace(/\s+/g, "")}`;
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd({
+    locale,
+    items: [
+      { name: tNav("home"), path: "" },
+      { name: tNav("contact"), path: "/contact" },
+    ],
+  });
 
   return (
     <main>
+      <JsonLd data={breadcrumbJsonLd} />
       <section className="border-b border-line bg-brand py-16 text-on-brand md:py-20">
         <div className="theme-container space-y-4">
           <p className="text-xs font-bold uppercase tracking-wider text-accent">

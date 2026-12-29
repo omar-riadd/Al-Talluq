@@ -1,6 +1,8 @@
+import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { CompanyTimeline } from "@/components/about/company-timeline";
 import { OrgChart } from "@/components/about/org-chart";
+import { JsonLd } from "@/components/seo/json-ld";
 import type { AppLocale } from "@/i18n/routing";
 import { BidiLtr } from "@/lib/format";
 import {
@@ -9,6 +11,29 @@ import {
   getPublicSiteSettings,
   getPublicTimelineMilestones,
 } from "@/lib/queries/public";
+import { buildBreadcrumbJsonLd } from "@/lib/seo/json-ld";
+import { buildLocalizedPageMetadata } from "@/lib/seo/metadata";
+
+export async function generateMetadata({
+  params,
+}: Readonly<{
+  params: Promise<{ locale: string }>;
+}>): Promise<Metadata> {
+  const { locale: rawLocale } = await params;
+  const locale: AppLocale = rawLocale === "en" ? "en" : "ar";
+  const [tAbout, settings] = await Promise.all([
+    getTranslations({ locale, namespace: "about" }),
+    getPublicSiteSettings(),
+  ]);
+
+  return buildLocalizedPageMetadata({
+    locale,
+    path: "/about",
+    title: tAbout("eyebrow"),
+    description: tAbout("subtitle"),
+    settings,
+  });
+}
 
 export default async function AboutPage({
   params,
@@ -19,8 +44,9 @@ export default async function AboutPage({
   const locale: AppLocale = rawLocale === "en" ? "en" : "ar";
   setRequestLocale(locale);
 
-  const [tAbout, tCommon, settings, blocks, milestones, orgNodes] = await Promise.all([
+  const [tAbout, tNav, tCommon, settings, blocks, milestones, orgNodes] = await Promise.all([
     getTranslations("about"),
+    getTranslations("nav"),
     getTranslations("common"),
     getPublicSiteSettings(),
     getPublicContentBlocks(),
@@ -38,8 +64,17 @@ export default async function AboutPage({
   const hseBlock = byKey.get("hse_policy");
   const valueBlocks = blocks.filter((b) => b.groupName === "values");
 
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd({
+    locale,
+    items: [
+      { name: tNav("home"), path: "" },
+      { name: tNav("about"), path: "/about" },
+    ],
+  });
+
   return (
     <main>
+      <JsonLd data={breadcrumbJsonLd} />
       <section className="border-b border-line bg-brand py-16 text-on-brand md:py-20">
         <div className="theme-container space-y-4">
           <p className="text-xs font-bold uppercase tracking-wider text-accent">

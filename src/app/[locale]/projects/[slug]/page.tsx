@@ -1,10 +1,51 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { PlaceholderFrame } from "@/components/placeholder-frame";
+import { JsonLd } from "@/components/seo/json-ld";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { BidiLtr, formatDate, formatOMR } from "@/lib/format";
 import { getPublicProjectBySlug, getPublicSiteSettings } from "@/lib/queries/public";
+import { buildBreadcrumbJsonLd } from "@/lib/seo/json-ld";
+import { buildLocalizedPageMetadata } from "@/lib/seo/metadata";
+
+export async function generateMetadata({
+  params,
+}: Readonly<{
+  params: Promise<{ locale: string; slug: string }>;
+}>): Promise<Metadata> {
+  const { locale: rawLocale, slug } = await params;
+  const locale: AppLocale = rawLocale === "en" ? "en" : "ar";
+  const [project, settings] = await Promise.all([
+    getPublicProjectBySlug(slug),
+    getPublicSiteSettings(),
+  ]);
+
+  if (!project) {
+    return buildLocalizedPageMetadata({
+      locale,
+      path: `/projects/${slug}`,
+      title: locale === "ar" ? "المشروع غير موجود" : "Project Not Found",
+      description: "",
+      settings,
+      noIndex: true,
+    });
+  }
+
+  const title = locale === "ar" ? project.titleAr : project.titleEn;
+  const summary = locale === "ar" ? project.summaryAr : project.summaryEn;
+  const coverUrl = project.coverMedia?.publicUrl ?? project.gallery[0]?.media.publicUrl ?? null;
+
+  return buildLocalizedPageMetadata({
+    locale,
+    path: `/projects/${project.slug}`,
+    title,
+    description: summary || title,
+    settings,
+    ogImageUrl: coverUrl,
+  });
+}
 
 export default async function ProjectDetailPage({
   params,
@@ -15,10 +56,11 @@ export default async function ProjectDetailPage({
   const locale: AppLocale = rawLocale === "en" ? "en" : "ar";
   setRequestLocale(locale);
 
-  const [project, settings, tProjects, tHome, tStatus] = await Promise.all([
+  const [project, settings, tProjects, tNav, tHome, tStatus] = await Promise.all([
     getPublicProjectBySlug(slug),
     getPublicSiteSettings(),
     getTranslations("projects"),
+    getTranslations("nav"),
     getTranslations("home"),
     getTranslations("projectStatus"),
   ]);
@@ -36,8 +78,18 @@ export default async function ProjectDetailPage({
   const wilayat = locale === "ar" ? project.wilayatAr : project.wilayatEn;
   const location = wilayat ? `${wilayat}، ${gov}` : gov;
 
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd({
+    locale,
+    items: [
+      { name: tNav("home"), path: "" },
+      { name: tNav("projects"), path: "/projects" },
+      { name: title, path: `/projects/${project.slug}` },
+    ],
+  });
+
   return (
     <main>
+      <JsonLd data={breadcrumbJsonLd} />
       <section className="border-b border-line bg-brand py-16 text-on-brand md:py-20">
         <div className="theme-container space-y-4">
           <Link

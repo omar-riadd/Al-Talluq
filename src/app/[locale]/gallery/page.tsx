@@ -1,7 +1,32 @@
+import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { GalleryGrid } from "@/components/gallery/gallery-grid";
+import { JsonLd } from "@/components/seo/json-ld";
 import type { AppLocale } from "@/i18n/routing";
-import { getPublicGalleryItems } from "@/lib/queries/public";
+import { getPublicGalleryItems, getPublicSiteSettings } from "@/lib/queries/public";
+import { buildBreadcrumbJsonLd } from "@/lib/seo/json-ld";
+import { buildLocalizedPageMetadata } from "@/lib/seo/metadata";
+
+export async function generateMetadata({
+  params,
+}: Readonly<{
+  params: Promise<{ locale: string }>;
+}>): Promise<Metadata> {
+  const { locale: rawLocale } = await params;
+  const locale: AppLocale = rawLocale === "en" ? "en" : "ar";
+  const [tGallery, settings] = await Promise.all([
+    getTranslations({ locale, namespace: "gallery" }),
+    getPublicSiteSettings(),
+  ]);
+
+  return buildLocalizedPageMetadata({
+    locale,
+    path: "/gallery",
+    title: tGallery("eyebrow"),
+    description: tGallery("subtitle"),
+    settings,
+  });
+}
 
 export default async function GalleryPage({
   params,
@@ -12,13 +37,23 @@ export default async function GalleryPage({
   const locale: AppLocale = rawLocale === "en" ? "en" : "ar";
   setRequestLocale(locale);
 
-  const [tGallery, items] = await Promise.all([
+  const [tGallery, tNav, items] = await Promise.all([
     getTranslations("gallery"),
+    getTranslations("nav"),
     getPublicGalleryItems(),
   ]);
 
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd({
+    locale,
+    items: [
+      { name: tNav("home"), path: "" },
+      { name: tNav("gallery"), path: "/gallery" },
+    ],
+  });
+
   return (
     <main>
+      <JsonLd data={breadcrumbJsonLd} />
       <section className="border-b border-line bg-brand py-16 text-on-brand md:py-20">
         <div className="theme-container space-y-4">
           <p className="text-xs font-bold uppercase tracking-wider text-accent">

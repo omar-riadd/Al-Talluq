@@ -1,11 +1,51 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { JsonLd } from "@/components/seo/json-ld";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { formatDate } from "@/lib/format";
 import { getPublicNewsPostBySlug, getPublicSiteSettings } from "@/lib/queries/public";
+import { buildBreadcrumbJsonLd } from "@/lib/seo/json-ld";
+import { buildLocalizedPageMetadata } from "@/lib/seo/metadata";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: Readonly<{
+  params: Promise<{ locale: string; slug: string }>;
+}>): Promise<Metadata> {
+  const { locale: rawLocale, slug } = await params;
+  const locale: AppLocale = rawLocale === "en" ? "en" : "ar";
+  const [post, settings] = await Promise.all([
+    getPublicNewsPostBySlug(slug),
+    getPublicSiteSettings(),
+  ]);
+
+  if (!post || !settings.showNewsSection) {
+    return buildLocalizedPageMetadata({
+      locale,
+      path: `/news/${slug}`,
+      title: locale === "ar" ? "الخبر غير موجود" : "Announcement Not Found",
+      description: "",
+      settings,
+      noIndex: true,
+    });
+  }
+
+  const title = locale === "ar" ? post.titleAr : post.titleEn;
+  const excerpt = locale === "ar" ? post.excerptAr : post.excerptEn;
+
+  return buildLocalizedPageMetadata({
+    locale,
+    path: `/news/${post.slug}`,
+    title,
+    description: excerpt || title,
+    settings,
+    ogImageUrl: post.coverMedia?.publicUrl ?? null,
+  });
+}
 
 export default async function NewsDetailPage({
   params,
@@ -16,18 +56,29 @@ export default async function NewsDetailPage({
   const locale: AppLocale = rawLocale === "en" ? "en" : "ar";
   setRequestLocale(locale);
 
-  const [post, settings, tNews] = await Promise.all([
+  const [post, settings, tNews, tNav] = await Promise.all([
     getPublicNewsPostBySlug(slug),
     getPublicSiteSettings(),
     getTranslations("news"),
+    getTranslations("nav"),
   ]);
 
   if (!post || !settings.showNewsSection) {
     notFound();
   }
 
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd({
+    locale,
+    items: [
+      { name: tNav("home"), path: "" },
+      { name: tNav("news"), path: "/news" },
+      { name: locale === "ar" ? post.titleAr : post.titleEn, path: `/news/${post.slug}` },
+    ],
+  });
+
   return (
     <main>
+      <JsonLd data={breadcrumbJsonLd} />
       <section className="border-b border-line bg-brand py-16 text-on-brand md:py-20">
         <div className="theme-container space-y-4">
           <Link

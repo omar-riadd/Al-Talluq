@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { JsonLd } from "@/components/seo/json-ld";
 import type { AppLocale } from "@/i18n/routing";
 import { BidiLtr } from "@/lib/format";
 import {
@@ -6,6 +8,29 @@ import {
   getPublicClientEntities,
   getPublicSiteSettings,
 } from "@/lib/queries/public";
+import { buildBreadcrumbJsonLd } from "@/lib/seo/json-ld";
+import { buildLocalizedPageMetadata } from "@/lib/seo/metadata";
+
+export async function generateMetadata({
+  params,
+}: Readonly<{
+  params: Promise<{ locale: string }>;
+}>): Promise<Metadata> {
+  const { locale: rawLocale } = await params;
+  const locale: AppLocale = rawLocale === "en" ? "en" : "ar";
+  const [tCred, settings] = await Promise.all([
+    getTranslations({ locale, namespace: "credentials" }),
+    getPublicSiteSettings(),
+  ]);
+
+  return buildLocalizedPageMetadata({
+    locale,
+    path: "/credentials",
+    title: tCred("eyebrow"),
+    description: tCred("subtitle"),
+    settings,
+  });
+}
 
 export default async function CredentialsPage({
   params,
@@ -16,8 +41,9 @@ export default async function CredentialsPage({
   const locale: AppLocale = rawLocale === "en" ? "en" : "ar";
   setRequestLocale(locale);
 
-  const [tCred, tCommon, tEmpty, settings, clients, awardsList] = await Promise.all([
+  const [tCred, tNav, tCommon, tEmpty, settings, clients, awardsList] = await Promise.all([
     getTranslations("credentials"),
+    getTranslations("nav"),
     getTranslations("common"),
     getTranslations("emptyStates"),
     getPublicSiteSettings(),
@@ -40,8 +66,17 @@ export default async function CredentialsPage({
     return tCred("awardCategoryAward");
   };
 
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd({
+    locale,
+    items: [
+      { name: tNav("home"), path: "" },
+      { name: tNav("credentials"), path: "/credentials" },
+    ],
+  });
+
   return (
     <main>
+      <JsonLd data={breadcrumbJsonLd} />
       <section className="border-b border-line bg-brand py-16 text-on-brand md:py-20">
         <div className="theme-container flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
           <div className="max-w-3xl space-y-4">
