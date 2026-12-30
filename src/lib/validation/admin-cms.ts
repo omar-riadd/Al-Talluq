@@ -138,7 +138,14 @@ export const projectInputSchema = z
       .nullable()
       .transform((v) => (v && v.length > 0 ? v : null)),
     status: z.enum(["preparation", "ongoing", "paused", "completed"]).default("completed"),
-    progressPct: z.coerce.number().int().min(0).max(100).default(100),
+    progressPct: z
+      .union([
+        z.literal("").transform(() => null),
+        z.null(),
+        z.coerce.number().int().min(0).max(100),
+      ])
+      .optional()
+      .transform((v) => (v === undefined ? null : v)),
     contractValueOmr: optionalOmrSchema,
     showValuePublicly: z.boolean().default(false),
     startDate: optionalDateSchema,

@@ -29,6 +29,13 @@
       "when": 1798499929280,
       "tag": "0003_step45_archived_at_and_must_change_password",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798625093355,
+      "tag": "0004_nullable_project_progress_pct",
+      "breakpoints": true
     }
   ]
 }

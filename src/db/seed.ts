@@ -117,7 +117,9 @@ export async function runSeed(databaseUrl: string): Promise<{ seeded: boolean }>
       const projectIdBySlug = new Map<string, string>();
       for (const proj of SEED_PROJECTS) {
         const serviceId = serviceIdBySlug.get(proj.serviceSlug) ?? null;
-        const clientEntityId = clientIdBySlug.get(proj.clientSlug) ?? null;
+        const clientEntityId = proj.clientSlug
+          ? (clientIdBySlug.get(proj.clientSlug) ?? null)
+          : null;
 
         const [row] = await tx
           .insert(projects)

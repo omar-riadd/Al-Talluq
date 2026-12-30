@@ -214,7 +214,7 @@ export interface PublicProjectDTO {
   wilayatAr: string | null;
   wilayatEn: string | null;
   status: PublicProjectStatus;
-  progressPct: number;
+  progressPct: number | null;
   /**
    * Always `null` when `site_settings.show_project_values === false` OR
    * `projects.show_value_publicly === false`.

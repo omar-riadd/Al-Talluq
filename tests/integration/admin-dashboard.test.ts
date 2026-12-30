@@ -184,7 +184,7 @@ describe.skipIf(!hasDatabase)(
       const editorDashboard = await getAdminDashboardData({
         headers: new Headers({ cookie: editorCookie }),
       });
-      expect(editorDashboard.cmsCounts.projects.published).toBe(30);
+      expect(editorDashboard.cmsCounts.projects.published).toBe(32);
       expect(editorDashboard.cmsCounts.services.published).toBe(6);
 
       await expect(

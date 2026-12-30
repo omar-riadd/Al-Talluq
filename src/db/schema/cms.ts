@@ -179,7 +179,7 @@ export const projects = pgTable(
     wilayatAr: text("wilayat_ar"),
     wilayatEn: text("wilayat_en"),
     status: text("status").notNull().default("completed"),
-    progressPct: smallint("progress_pct").notNull().default(100),
+    progressPct: smallint("progress_pct"),
     contractValueOmr: numeric("contract_value_omr", { precision: 12, scale: 3 }),
     showValuePublicly: boolean("show_value_publicly").notNull().default(false),
     startDate: date("start_date"),
@@ -198,7 +198,10 @@ export const projects = pgTable(
       "projects_status_check",
       sql`${table.status} IN ('preparation', 'ongoing', 'paused', 'completed')`,
     ),
-    check("projects_progress_pct_check", sql`${table.progressPct} BETWEEN 0 AND 100`),
+    check(
+      "projects_progress_pct_check",
+      sql`${table.progressPct} IS NULL OR ${table.progressPct} BETWEEN 0 AND 100`,
+    ),
     check(
       "projects_publication_status_check",
       sql`${table.publicationStatus} IN ('draft', 'published', 'private')`,

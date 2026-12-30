@@ -207,7 +207,8 @@ export function FeaturedProjectsSection({
                     ) : null}
                     <p className="mt-1 text-xs text-ink-muted">{location}</p>
 
-                    {project.status === "ongoing" || project.progressPct < 100 ? (
+                    {project.progressPct !== null &&
+                    (project.status === "ongoing" || project.progressPct < 100) ? (
                       <div className="mt-4 space-y-1">
                         <div className="flex items-center justify-between text-xs text-ink-muted">
                           <span>{tHome("progressLabel")}</span>

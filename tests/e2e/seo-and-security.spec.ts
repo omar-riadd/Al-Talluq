@@ -182,8 +182,10 @@ test.describe("Step 5.2 — Security Headers, /api/health, SEO & Zero-CSP-Violat
     const sitemapXml = await sitemapRes.text();
     expect(sitemapXml).toContain("/ar/services/buildings-general-construction");
     expect(sitemapXml).toContain("/en/projects/sur-fishing-port-walkway");
-    expect(sitemapXml).not.toContain("seeb-commercial-beautification");
-    expect(sitemapXml).not.toContain("sadah-wali-residence");
+    expect(sitemapXml).toContain("/ar/projects/seeb-commercial-beautification");
+    expect(sitemapXml).toContain("/en/projects/sadah-wali-residence");
+    expect(sitemapXml).not.toContain("branch-roads-interlock-dhofar");
+    expect(sitemapXml).not.toContain("shinas-annual-horticulture-maintenance");
     expect(sitemapXml).not.toContain("/admin");
     expect(sitemapXml).not.toContain("/api");
   });

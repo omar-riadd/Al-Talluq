@@ -26,7 +26,11 @@ const FORBIDDEN_LEGACY_STRINGS = [
   "NATIONAL BANCORP",
 ] as const;
 
-const DRAFT_PROJECT_SLUGS = ["seeb-commercial-beautification", "sadah-wali-residence"] as const;
+const ONGOING_PROJECT_SLUGS = ["seeb-commercial-beautification", "sadah-wali-residence"] as const;
+const DRAFT_PROJECT_SLUGS = [
+  "branch-roads-interlock-dhofar",
+  "shinas-annual-horticulture-maintenance",
+] as const;
 
 test.describe("Step 3.6 — Public Bilingual E2E Suite", () => {
   test("preserves dynamic slugs when switching languages between /ar and /en", async ({ page }) => {
@@ -59,7 +63,7 @@ test.describe("Step 3.6 — Public Bilingual E2E Suite", () => {
   }) => {
     await page.goto("/ar/projects");
     await expect(page.getByTestId("projects-card-grid")).toBeVisible();
-    await expect(page.getByTestId("projects-results-count")).toContainText("30");
+    await expect(page.getByTestId("projects-results-count")).toContainText("32");
 
     // Arabic search normalization: un-hamzated "الابداع" must match "مدرسة الإبداع"
     const searchInput = page.getByTestId("projects-search-input");
@@ -70,15 +74,15 @@ test.describe("Step 3.6 — Public Bilingual E2E Suite", () => {
       page.locator('a[href="/ar/projects/al-ebdaa-school-maintenance-saham"]').first(),
     ).toBeVisible();
 
-    // Reset filters restores all 30 published projects
+    // Reset filters restores all 32 published projects
     await page.getByTestId("reset-filters-btn").click();
-    await expect(page.getByTestId("projects-results-count")).toContainText("30");
+    await expect(page.getByTestId("projects-results-count")).toContainText("32");
 
     // Facet filter by service
     await page.getByTestId("filter-service").selectOption("landscaping");
     await expect(page).toHaveURL(/service=landscaping/);
     const filteredText = await page.getByTestId("projects-results-count").innerText();
-    expect(filteredText).not.toContain("30");
+    expect(filteredText).not.toContain("32");
 
     // Toggle to Engineering Register Table view and confirm hidden OMR values are absent
     await page.getByTestId("view-toggle-table").click();
@@ -145,7 +149,7 @@ test.describe("Step 3.6 — Public Bilingual E2E Suite", () => {
     }
   });
 
-  test("enforces v2 visibility guards and returns 404 for draft Seeb/Sadah and invalid slugs", async ({
+  test("enforces v2 visibility guards, renders ongoing Seeb/Sadah without progress bar or completion date, and returns 404 for drafts", async ({
     page,
   }) => {
     for (const locale of LOCALES) {
@@ -166,7 +170,26 @@ test.describe("Step 3.6 — Public Bilingual E2E Suite", () => {
       await expect(page.locator("main article")).toHaveCount(5);
       await expect(page.locator("main img")).toHaveCount(0);
 
-      // Draft flagship projects must return 404 publicly
+      // Ongoing filter on /projects must list Seeb & Sadah with no progress bar
+      await page.goto(`/${locale}/projects?status=ongoing`);
+      await expect(page.getByTestId("projects-results-count")).toContainText("2");
+      const ongoingGridText = await page.getByTestId("projects-card-grid").innerText();
+      expect(ongoingGridText).not.toContain("%");
+      expect(ongoingGridText).not.toContain(locale === "ar" ? "نسبة الإنجاز" : "Progress");
+
+      // Published ongoing Seeb & Sadah must render 200 with no progress bar and no completion date
+      for (const ongoingSlug of ONGOING_PROJECT_SLUGS) {
+        const res = await page.goto(`/${locale}/projects/${ongoingSlug}`);
+        expect(res?.status(), `Expected 200 for ongoing /${locale}/projects/${ongoingSlug}`).toBe(
+          200,
+        );
+        const bodyText = await page.locator("main").innerText();
+        expect(bodyText).not.toContain("%");
+        expect(bodyText).not.toContain(locale === "ar" ? "نسبة الإنجاز" : "Progress");
+        expect(bodyText).not.toContain(locale === "ar" ? "تاريخ الانتهاء" : "Completion Date");
+      }
+
+      // Draft projects must return 404 publicly
       for (const draftSlug of DRAFT_PROJECT_SLUGS) {
         const res = await page.goto(`/${locale}/projects/${draftSlug}`);
         expect(res?.status(), `Expected 404 for draft /${locale}/projects/${draftSlug}`).toBe(404);

@@ -266,13 +266,22 @@ describe.skipIf(!hasDatabase)(
           code: "FORBIDDEN_ROLE",
         } satisfies Partial<AuthError>);
 
-        // 4. Admin CAN enable showValuePublicly = true and publish
+        // 4. Admin CAN enable showValuePublicly = true, clear progressPct to null, and publish
         const published = await updateAdminProject(
           created.id,
-          { ...baseProject, showValuePublicly: true, publicationStatus: "published" },
+          {
+            ...baseProject,
+            status: "ongoing",
+            progressPct: null,
+            completionDate: null,
+            showValuePublicly: true,
+            publicationStatus: "published",
+          },
           { headers: adminHeaders },
         );
         expect(published.showValuePublicly).toBe(true);
+        expect(published.progressPct).toBeNull();
+        expect(published.completionDate).toBeNull();
         expect(published.publicationStatus).toBe("published");
 
         // Public DAL now returns the published project

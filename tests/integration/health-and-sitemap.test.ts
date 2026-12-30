@@ -100,16 +100,18 @@ describe.skipIf(!hasDatabase)("Step 5.2 — Health Endpoint, Sitemap & Dynamic S
     const entries = await buildSitemapEntries(prodEnv);
     const urls = entries.map((e) => e.url);
 
-    // Core bilingual routes & published dynamic slugs included
+    // Core bilingual routes & published dynamic slugs included (including published ongoing Seeb & Sadah)
     expect(urls).toContain("https://altalluq.om/ar");
     expect(urls).toContain("https://altalluq.om/en");
     expect(urls).toContain("https://altalluq.om/ar/services/buildings-general-construction");
     expect(urls).toContain("https://altalluq.om/en/projects/sur-fishing-port-walkway");
+    expect(urls).toContain("https://altalluq.om/ar/projects/seeb-commercial-beautification");
+    expect(urls).toContain("https://altalluq.om/en/projects/sadah-wali-residence");
 
-    // Draft flagship projects, future news, /admin, and /api strictly excluded
+    // Draft projects, future news, /admin, and /api strictly excluded
     for (const url of urls) {
-      expect(url).not.toContain("seeb-commercial-beautification");
-      expect(url).not.toContain("sadah-wali-residence");
+      expect(url).not.toContain("branch-roads-interlock-dhofar");
+      expect(url).not.toContain("shinas-annual-horticulture-maintenance");
       expect(url).not.toContain(`future-sitemap-news-${runId}`);
       expect(url).not.toContain("/admin");
       expect(url).not.toContain("/api");

@@ -52,7 +52,7 @@ export interface ProjectRow {
   wilayatAr: string | null;
   wilayatEn: string | null;
   status: string;
-  progressPct: number;
+  progressPct: number | null;
   contractValueOmr: string | null;
   showValuePublicly: boolean;
   startDate: string | null;
@@ -104,7 +104,7 @@ export function ProjectsManager({
   const [status, setStatus] = useState<"preparation" | "ongoing" | "paused" | "completed">(
     "completed",
   );
-  const [progressPct, setProgressPct] = useState(100);
+  const [progressPct, setProgressPct] = useState("");
   const [contractValueOmr, setContractValueOmr] = useState("");
   const [showValuePublicly, setShowValuePublicly] = useState(false);
   const [startDate, setStartDate] = useState("");
@@ -133,7 +133,7 @@ export function ProjectsManager({
     setWilayatAr("");
     setWilayatEn("");
     setStatus("completed");
-    setProgressPct(100);
+    setProgressPct("");
     setContractValueOmr("");
     setShowValuePublicly(false);
     setStartDate("");
@@ -163,7 +163,7 @@ export function ProjectsManager({
     setWilayatAr(row.wilayatAr ?? "");
     setWilayatEn(row.wilayatEn ?? "");
     setStatus(row.status as "preparation" | "ongoing" | "paused" | "completed");
-    setProgressPct(row.progressPct);
+    setProgressPct(row.progressPct === null ? "" : String(row.progressPct));
     setContractValueOmr(row.contractValueOmr ?? "");
     setShowValuePublicly(row.showValuePublicly);
     setStartDate(row.startDate ?? "");
@@ -217,7 +217,7 @@ export function ProjectsManager({
       wilayatAr: wilayatAr || null,
       wilayatEn: wilayatEn || null,
       status,
-      progressPct: Number(progressPct) || 0,
+      progressPct: progressPct.trim() === "" ? null : Number(progressPct),
       contractValueOmr: contractValueOmr || null,
       showValuePublicly,
       startDate: startDate || null,
@@ -492,14 +492,15 @@ export function ProjectsManager({
                 </select>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="proj-pct">%</Label>
+                <Label htmlFor="proj-pct">{isAr ? "الإنجاز % (اختياري)" : "% (Optional)"}</Label>
                 <Input
                   id="proj-pct"
                   type="number"
                   min={0}
                   max={100}
+                  placeholder="—"
                   value={progressPct}
-                  onChange={(e) => setProgressPct(Number(e.target.value))}
+                  onChange={(e) => setProgressPct(e.target.value)}
                 />
               </div>
               <div className="space-y-1.5">

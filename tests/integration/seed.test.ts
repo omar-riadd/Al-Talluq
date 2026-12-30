@@ -39,7 +39,27 @@ const TABLE_ONLY_SLUGS = [
   "awqad-health-center-expansion",
 ];
 
-const DRAFT_FLAGSHIP_SLUGS = ["seeb-commercial-beautification", "sadah-wali-residence"];
+const ONGOING_FLAGSHIP_SLUGS = ["seeb-commercial-beautification", "sadah-wali-residence"];
+
+const CLIENT_LIST_NEW_DRAFT_SLUGS = [
+  "shinas-annual-horticulture-maintenance",
+  "itin-events-site-fencing",
+  "tree-planting-pit-excavation-backfill",
+  "zakhar-school-canteen-guard-court-admin-rooms",
+  "cyclone-damage-maintenance-boundary-wall",
+  "mirbat-hasik-road-slope-protection-works",
+  "dhofar-roads-interlock-supply-installation",
+  "dhofar-sports-club-youth-activities-building",
+  "salalah-various-locations-interlock-paving",
+  "salalah-central-market-restrooms-maintenance",
+  "al-rubat-street-carrefour-barrier",
+  "qayrun-hayriti-gullies-wire-protection-fence",
+  "wooden-shades-supply-installation",
+  "mekunu-debris-cleanup-dahariz-mughsayl-beaches",
+  "rabkut-school-classrooms-facilities",
+  "dhofar-social-development-hq-maintenance",
+  "wadi-darbat-wooden-fence-maintenance",
+];
 
 describe("Seed data hygiene (zero personal PII & zero legacy mistranslations)", () => {
   const seedDataText = fs.readFileSync(path.resolve(process.cwd(), "src/db/seed-data.ts"), "utf8");
@@ -89,7 +109,7 @@ describe.skipIf(!hasDatabase)("Idempotent v2 database seed & unpublishing replac
     await pool.end();
   });
 
-  it("runs twice idempotently with v2 content, hidden values/fax/equipment, and draft Seeb/Sadah", async () => {
+  it("runs twice idempotently with v2 content, hidden values/fax/equipment, published ongoing Seeb/Sadah, and draft imports", async () => {
     await runSeed(databaseUrl!);
     await runSeed(databaseUrl!);
 
@@ -162,20 +182,32 @@ describe.skipIf(!hasDatabase)("Idempotent v2 database seed & unpublishing replac
     expect(settings?.placeholderFields).not.toContain("email");
     expect(settings?.placeholderFields).toContain("whatsapp");
 
-    // Projects: 30 published + Seeb & Sadah draft + 6 table-only draft, ALL values hidden
-    expect(pubProjects).toHaveLength(30);
+    // Projects: 32 published (30 completed + Seeb & Sadah ongoing) + 6 table-only draft + 17 new client-list draft
+    expect(pubProjects).toHaveLength(32);
     expect(allProjects.every((p) => p.showValuePublicly === false)).toBe(true);
 
-    for (const slug of DRAFT_FLAGSHIP_SLUGS) {
+    for (const slug of ONGOING_FLAGSHIP_SLUGS) {
       const row = allProjects.find((p) => p.slug === slug);
-      expect(row?.publicationStatus).toBe("draft");
-      expect(row?.isFeatured).toBe(false);
+      expect(row?.publicationStatus).toBe("published");
+      expect(row?.status).toBe("ongoing");
+      expect(row?.progressPct).toBeNull();
+      expect(row?.completionDate).toBeNull();
     }
 
     for (const slug of TABLE_ONLY_SLUGS) {
       const row = allProjects.find((p) => p.slug === slug);
       expect(row?.publicationStatus).toBe("draft");
       expect(row?.isPlaceholder).toBe(true);
+    }
+
+    for (const slug of CLIENT_LIST_NEW_DRAFT_SLUGS) {
+      const row = allProjects.find((p) => p.slug === slug);
+      expect(row?.publicationStatus).toBe("draft");
+      expect(row?.status).toBe("completed");
+      expect(row?.contractValueOmr).toBeNull();
+      expect(row?.startDate).toBeNull();
+      expect(row?.completionDate).toBeNull();
+      expect(row?.year).toBeNull();
     }
   });
 

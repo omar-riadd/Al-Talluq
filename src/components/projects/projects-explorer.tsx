@@ -442,7 +442,8 @@ export function ProjectsExplorer({
                     </p>
                   ) : null}
 
-                  {project.status === "ongoing" || project.progressPct < 100 ? (
+                  {project.progressPct !== null &&
+                  (project.status === "ongoing" || project.progressPct < 100) ? (
                     <div className="mt-4 space-y-1">
                       <div className="flex items-center justify-between text-xs text-ink-muted">
                         <span>{tHome("progressLabel")}</span>

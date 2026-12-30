@@ -222,7 +222,8 @@ export default async function ProjectDetailPage({
                   <dd className="mt-1 font-semibold text-ink">{tStatus(project.status)}</dd>
                 </div>
 
-                {project.status === "ongoing" || project.progressPct < 100 ? (
+                {project.progressPct !== null &&
+                (project.status === "ongoing" || project.progressPct < 100) ? (
                   <div className="pt-3 first:pt-0">
                     <dt className="text-xs text-ink-muted">{tHome("progressLabel")}</dt>
                     <dd className="mt-2 space-y-1">
