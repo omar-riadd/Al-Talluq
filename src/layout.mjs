@@ -79,7 +79,7 @@ function footer(page) {
     <div>
       <p class="foot-name">${t(company.name)}</p>
       <p>${t(company.address)}</p>
-      <p>${t(["ص.ب", "P.O. Box"])} ${company.poBox}، ${t(["الرمز البريدي", "P.C."])} ${company.postalCode}</p>
+      <p>${t(["ص.ب", "P.O. Box"])} ${company.poBox}${t(["، ", ", "])}${t(["الرمز البريدي", "P.C."])} ${company.postalCode}</p>
     </div>
     <ul>
       <li><a href="${telUrl}" dir="ltr">${company.phone}</a></li>
