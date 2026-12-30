@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
 import { hashPassword } from "better-auth/crypto";
 import { eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -68,6 +70,13 @@ test.describe("Step 4.5 — Admin End-to-End Workflow & RBAC", () => {
       }
       if (createdInquiryIds.length > 0) {
         await db.delete(inquiries).where(inArray(inquiries.id, createdInquiryIds));
+        // The erasure under test writes a tombstone to local storage; do not leave it behind
+        for (const id of createdInquiryIds) {
+          await fs.rm(
+            path.join(process.cwd(), `.local-storage/private/pdpl-erasures/inquiry-${id}.json`),
+            { force: true },
+          );
+        }
       }
       if (createdMediaIds.length > 0) {
         const rows = await db
