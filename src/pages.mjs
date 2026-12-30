@@ -43,7 +43,7 @@ function projectPicture(page, p, sizes, eager = false) {
   if (p.cover) return photo(page, p.cover, t(p.title), { sizes, eager });
   if (hasIllustration(p.id)) {
     const src = (w) => page.asset(`illustrations/${p.id}-${w}.webp`);
-    return html`<img src="${src(960)}" srcset="${src(480)} 480w, ${src(960)} 960w" sizes="${sizes}" width="960" height="720" alt="${t(text.illustration)}: ${t(serviceById[p.service].title)}" loading="lazy" decoding="async"><span class="tag-illustration">${t(text.illustration)}</span>`;
+    return html`<img src="${src(960)}" srcset="${src(480)} 480w, ${src(960)} 960w" sizes="${sizes}" width="960" height="720" alt="${t(text.illustration)}: ${t(serviceById[p.service].title)}"${raw(eager ? ' fetchpriority="high"' : ' loading="lazy"')} decoding="async"><span class="tag-illustration">${t(text.illustration)}</span>`;
   }
   return drawing(p.service);
 }
@@ -261,7 +261,7 @@ function projectPage(page, p) {
 <section class="block tinted"><div class="wrap"><h2>${t(["يوميات الموقع", "Site diary"])}</h2>${p.diaryNote ? html`<p class="diary-note">${t(p.diaryNote)}</p>` : ""}
 <ol class="diary">${p.steps.map((step) => html`<li>
   <div class="diary-head">${step.date ? html`<time datetime="${step.date}">${formatDate(lang, step.date)}</time>` : ""}<h3>${t(step.title)}</h3></div>
-  <div class="diary-photos">${step.photos.map((name, i) => photoButton(page, name, `${t(step.title)}${step.photos.length > 1 ? ` (${i + 1})` : ""}`, "(min-width: 900px) 420px, 90vw"))}</div>
+  <div class="diary-photos">${step.photos.map((name, i) => photoButton(page, name, `${t(step.title)}${step.photos.length > 1 ? ` (${i + 1})` : ""}`, "(min-width: 900px) 640px, 90vw"))}</div>
 </li>`)}</ol></div></section>${callToAction(page)}`,
     };
   }
