@@ -54,7 +54,7 @@
     "resetFilters": "Reset filters",
     "viewGrid": "Card Grid",
     "viewTable": "Engineering Register",
-    "resultsCount": "{count} projects"
+    "resultsCount": "{count, plural, one {{count} project} other {{count} projects}}"
   },
   "projectStatus": {
     "preparation": "Preparation",
@@ -175,7 +175,7 @@
     "title": "Six Core Business Lines",
     "subtitle": "We offer a one-stop service for construction and service projects across six core business lines.",
     "capabilitiesTitle": "Core Capabilities",
-    "projectsCount": "{count} verified projects",
+    "projectsCount": "{count, plural, one {{count} verified project} other {{count} verified projects}}",
     "backToServices": "Back to All Services",
     "relatedProjectsTitle": "Verified Projects Under This Division",
     "relatedProjectsEmpty": "No published projects are currently linked to this division.",
@@ -208,7 +208,7 @@
     "startDateLabel": "Start Date",
     "completionDateLabel": "Completion Date",
     "galleryTitle": "Project Photo Gallery",
-    "galleryEmpty": "Verified site photography for this project will be published via the admin panel.",
+    "galleryEmpty": "Project photos coming soon.",
     "inquireSimilar": "Request a Quote for a Similar Project"
   },
   "credentials": {
@@ -216,7 +216,7 @@
     "title": "Government Entities, Awards & Official Credentials",
     "subtitle": "Verified institutional standing with Omani ministries, municipalities, and public authorities.",
     "crBadgeTitle": "Verified Commercial Registration",
-    "downloadProfilePdf": "Download Sanitized Company Profile (PDF)",
+    "downloadProfilePdf": "Download Company Profile (PDF)",
     "clientsTitle": "Government & Institutional Clients Served",
     "awardsTitle": "Awards, Certifications & Official Classifications",
     "sectorGovernment": "Government",

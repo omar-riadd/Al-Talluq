@@ -54,7 +54,7 @@
     "resetFilters": "إعادة تعيين الفلاتر",
     "viewGrid": "عرض الشبكة",
     "viewTable": "عرض الجدول الهندسي",
-    "resultsCount": "{count} مشروع"
+    "resultsCount": "{count, plural, few {{count} مشاريع} many {{count} مشروعاً} other {{count} مشروع}}"
   },
   "projectStatus": {
     "preparation": "قيد التحضير",
@@ -175,7 +175,7 @@
     "title": "مجالات العمل والخدمات الرئيسية",
     "subtitle": "نقدّم في مؤسسة التألق الذهبية خدمة متكاملة لمتطلبات المشاريع الإنشائية والخدمية عبر ستة مجالات رئيسية.",
     "capabilitiesTitle": "نطاق الأعمال",
-    "projectsCount": "{count} مشروع موثق",
+    "projectsCount": "{count, plural, few {{count} مشاريع موثقة} many {{count} مشروعاً موثقاً} other {{count} مشروع موثق}}",
     "backToServices": "العودة إلى جميع الخدمات",
     "relatedProjectsTitle": "المشاريع المنفذة ضمن هذه الخدمة",
     "relatedProjectsEmpty": "لم يتم ربط مشاريع منشورة بهذه الخدمة حالياً.",
@@ -208,7 +208,7 @@
     "startDateLabel": "تاريخ البدء",
     "completionDateLabel": "تاريخ الإنجاز",
     "galleryTitle": "معرض صور المشروع",
-    "galleryEmpty": "سيتم إضافة الصور الميدانية الموثقة لهذا المشروع عبر لوحة الإدارة.",
+    "galleryEmpty": "ستُضاف صور المشروع قريباً.",
     "inquireSimilar": "اطلب عرض سعر لمشروع مماثل"
   },
   "credentials": {
