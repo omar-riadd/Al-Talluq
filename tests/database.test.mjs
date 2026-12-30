@@ -207,12 +207,15 @@ describe("backup", () => {
   });
 
   test("a single changed byte is noticed", () => {
-    const bytes = readFileSync(file);
-    const at = Math.floor(bytes.length / 2);
-    bytes[at] = bytes[at] === 65 ? 66 : 65;
+    const good = readFileSync(file);
     const damaged = join(work.dir, "damaged.bin");
-    writeFileSync(damaged, bytes);
-    assert.throws(() => restoreBackup(damaged, join(work.dir, "x2"), password), /damaged/);
+    for (let i = 1; i <= 12; i++) {
+      const bytes = Buffer.from(good);
+      const at = Math.floor((bytes.length * i) / 13);
+      bytes[at] = bytes[at] === 65 ? 66 : 65;
+      writeFileSync(damaged, bytes);
+      assert.throws(() => restoreBackup(damaged, join(work.dir, "x2"), password), /damaged/, `byte ${at}`);
+    }
   });
 
   test("restoring brings everything back, except messages erased since the backup", () => {
