@@ -37,6 +37,11 @@ export class InquiryValidationError extends Error {
   }
 }
 
+/** PostgreSQL text cannot hold NUL characters; drop them instead of failing the whole form. */
+function stripNul(value: unknown): unknown {
+  return typeof value === "string" ? value.replaceAll("\u0000", "") : value;
+}
+
 export interface RawInquirySubmission {
   inquiryType: unknown;
   locale?: unknown;
@@ -114,13 +119,13 @@ export async function submitPublicInquiry(
   const parsedResult = inquiryApiPayloadSchema.safeParse({
     inquiryType: raw.inquiryType,
     locale: raw.locale ?? "ar",
-    fullName: raw.fullName,
-    companyName: raw.companyName,
-    phone: raw.phone,
-    email: raw.email,
+    fullName: stripNul(raw.fullName),
+    companyName: stripNul(raw.companyName),
+    phone: stripNul(raw.phone),
+    email: stripNul(raw.email),
     serviceId: raw.serviceId,
-    subjectOrCategory: raw.subjectOrCategory,
-    message: raw.message,
+    subjectOrCategory: stripNul(raw.subjectOrCategory),
+    message: stripNul(raw.message),
     consentAccepted: raw.consentAccepted,
   });
 

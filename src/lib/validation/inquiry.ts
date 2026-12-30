@@ -19,6 +19,11 @@ export const INQUIRY_FIELD_LIMITS = {
   turnstileTokenMax: 2048,
 } as const;
 
+/** Converts Arabic-Indic (٠-٩) and Persian (۰-۹) digits, as typed on Arabic keyboards, to 0-9. */
+export function normalizeDigits(value: string): string {
+  return value.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) & 0xf));
+}
+
 const PHONE_REGEX = /^[+\d][\d\s\-()]{5,39}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -26,6 +31,7 @@ const optionalPhoneSchema = z
   .string()
   .trim()
   .max(INQUIRY_FIELD_LIMITS.phoneMax, "invalidPhone")
+  .transform(normalizeDigits)
   .refine((v) => v === "" || PHONE_REGEX.test(v), "invalidPhone")
   .optional()
   .transform((v) => (v ? v : undefined));
@@ -63,6 +69,7 @@ export const inquiryFormSchema = z
       .string()
       .trim()
       .max(INQUIRY_FIELD_LIMITS.phoneMax, "invalidPhone")
+      .transform(normalizeDigits)
       .refine((v) => v === "" || PHONE_REGEX.test(v), "invalidPhone")
       .optional(),
     email: z
