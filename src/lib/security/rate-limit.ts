@@ -100,6 +100,35 @@ export function extractTrustedClientIp(
 }
 
 /**
+ * Reduces an address to the unit one visitor controls. A single IPv6 customer owns a whole
+ * /64 (2^64 addresses), so counting full IPv6 addresses would never limit anyone.
+ */
+export function toRateLimitSubject(ip: string): string {
+  if (isIP(ip) !== 6) return ip;
+
+  let canonical: string;
+  try {
+    canonical = new URL(`http://[${ip}]/`).hostname.slice(1, -1);
+  } catch {
+    return ip;
+  }
+
+  const [head = "", tail] = canonical.split("::");
+  const headGroups = head ? head.split(":") : [];
+  const tailGroups = tail ? tail.split(":") : [];
+  const missing = tail === undefined ? 0 : 8 - headGroups.length - tailGroups.length;
+  const groups = [...headGroups, ...Array<string>(missing).fill("0"), ...tailGroups];
+
+  // IPv4-mapped (::ffff:a.b.c.d) is really one IPv4 client
+  if (groups.slice(0, 5).every((g) => g === "0") && groups[5] === "ffff") {
+    const value = (parseInt(groups[6]!, 16) << 16) | parseInt(groups[7]!, 16);
+    return [24, 16, 8, 0].map((shift) => (value >>> shift) & 255).join(".");
+  }
+
+  return `${groups.slice(0, 4).join(":")}::/64`;
+}
+
+/**
  * Computes an HMAC-SHA-256 digest of the client IP (or fixed dev/CI sentinel when absent)
  * using the server-side `IP_HASH_SALT` secret key so raw IPs are never persisted to PostgreSQL.
  */
@@ -111,7 +140,7 @@ export function hashClientIp(ip: string | null, env: NodeJS.ProcessEnv = process
   }
 
   const salt = configuredSalt || DEV_FALLBACK_IP_SALT;
-  const subject = ip ?? UNTRUSTED_CLIENT_SENTINEL;
+  const subject = ip ? toRateLimitSubject(ip) : UNTRUSTED_CLIENT_SENTINEL;
   return crypto.createHmac("sha256", salt).update(subject).digest("hex");
 }
 
