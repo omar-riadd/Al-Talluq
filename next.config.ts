@@ -26,6 +26,7 @@ function buildR2RemotePatterns(): NonNullable<NextConfig["images"]>["remotePatte
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  poweredByHeader: false,
   images: {
     remotePatterns: buildR2RemotePatterns(),
   },
