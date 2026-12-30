@@ -13,8 +13,8 @@
   4. Configures the AlTalluqWeb Windows service via NSSM running node.exe directly under
      the low-privilege virtual account "NT SERVICE\AlTalluqWeb" (never LocalSystem or Admin),
      depends on the PostgreSQL service, auto-starts on reboot, and restarts on failure.
-  5. Applies least-privilege NTFS ACLs: read/execute only on app code, modify only on
-     logs/tmp/.next/cache, and locks .env.production.local to SYSTEM, Administrators,
+  5. Applies least-privilege NTFS ACLs: removes inherited access for ordinary Windows users,
+     read/execute only on app code, modify only on logs/tmp/.next/cache/.next/server/app, and locks .env.production.local to SYSTEM, Administrators,
      and NT SERVICE\AlTalluqWeb (read-only).
   6. Probes http://127.0.0.1:3000/api/health and audits reboot auto-start for all three
      services (AlTalluqWeb, PostgreSQL, cloudflared).
@@ -80,15 +80,15 @@ function Resolve-PostgresServiceName([string]$ExplicitName) {
     return $svc.Name
   }
 
-  $matches = @(Get-CimInstance -ClassName Win32_Service -Filter "Name LIKE 'postgresql-%'" -ErrorAction SilentlyContinue)
-  if ($matches.Count -eq 0) {
+  $pgServices = @(Get-CimInstance -ClassName Win32_Service -Filter "Name LIKE 'postgresql-%'" -ErrorAction SilentlyContinue)
+  if ($pgServices.Count -eq 0) {
     throw "No PostgreSQL Windows service (postgresql-*) found. Install PostgreSQL 17+ first."
   }
-  if ($matches.Count -gt 1) {
-    $names = ($matches | ForEach-Object { $_.Name }) -join ", "
+  if ($pgServices.Count -gt 1) {
+    $names = ($pgServices | ForEach-Object { $_.Name }) -join ", "
     throw "Multiple PostgreSQL services found ($names). Pass -PostgresServiceName explicitly."
   }
-  return $matches[0].Name
+  return $pgServices[0].Name
 }
 
 function Test-LoopbackAddress([string]$Address) {
@@ -99,7 +99,7 @@ function Assert-Prerequisites {
   Write-Step "Checking required CLI tools"
 
   $coreTools = @(
-    @{ Name = "node";        Install = "winget install --exact --id OpenJS.NodeJS.LTS" },
+    @{ Name = "node";        Install = "winget install --exact --id OpenJS.NodeJS.24" },
     @{ Name = "git";         Install = "winget install --exact --id Git.Git" },
     @{ Name = "psql";        Install = "winget install --exact --id PostgreSQL.PostgreSQL.17 (add PostgreSQL bin to PATH)" },
     @{ Name = "pg_dump";     Install = "winget install --exact --id PostgreSQL.PostgreSQL.17 (add PostgreSQL bin to PATH)" },
@@ -165,8 +165,11 @@ function Set-AlwaysOnPowerPolicy {
   Invoke-Checked -FilePath "powercfg" -Arguments @("/change", "standby-timeout-ac", "0") -Context "disable AC standby"
   Invoke-Checked -FilePath "powercfg" -Arguments @("/change", "hibernate-timeout-ac", "0") -Context "disable AC hibernate"
   Invoke-Checked -FilePath "powercfg" -Arguments @("/change", "disk-timeout-ac", "0") -Context "disable AC disk spindown"
-  # powercfg /h off may return non-zero on VMs without hibernation support; treat cleanly.
-  & powercfg /h off 2>$null
+  # powercfg /h off may fail on VMs without hibernation support. Redirecting stderr would turn that
+  # into a terminating error in Windows PowerShell 5.1, so relax the preference instead.
+  $ErrorActionPreference = "Continue"
+  & powercfg /h off
+  $ErrorActionPreference = "Stop"
   Write-Ok "AC standby, hibernation, and disk spindown timeouts set to 0"
 }
 
@@ -248,18 +251,29 @@ function Set-DirectoryHardening([string]$TargetAppDir, [string]$SvcName) {
   $logsDir = Join-Path $TargetAppDir "logs"
   $tmpDir = Join-Path $TargetAppDir "tmp"
   $nextCacheDir = Join-Path $TargetAppDir ".next\cache"
+  # Next.js rewrites the prerendered pages here whenever an admin publishes a change
+  $nextPagesDir = Join-Path $TargetAppDir ".next\server\app"
 
-  foreach ($dir in @($logsDir, $tmpDir, $nextCacheDir)) {
+  foreach ($dir in @($logsDir, $tmpDir, $nextCacheDir, $nextPagesDir)) {
     if (-not (Test-Path -LiteralPath $dir)) {
       New-Item -ItemType Directory -Path $dir -Force | Out-Null
     }
   }
 
-  # Read + Execute ONLY on application root (service cannot alter code, scripts, or config)
+  # Folders created under C:\ inherit "Authenticated Users: Modify". Without cutting that off, any
+  # local user (and the web service itself) could edit backup-db.ps1, which runs nightly as SYSTEM.
+  Invoke-Checked -FilePath "icacls" -Arguments @(
+    $TargetAppDir,
+    "/inheritance:r",
+    "/grant:r", "*S-1-5-18:(OI)(CI)(F)",
+    "/grant:r", "*S-1-5-32-544:(OI)(CI)(F)"
+  ) -Context "remove inherited write access on $TargetAppDir"
+
+  # Read + Execute ONLY on application root (service cannot alter scripts, dependencies, or config)
   Invoke-Checked -FilePath "icacls" -Arguments @($TargetAppDir, "/grant", "${svcPrincipal}:(OI)(CI)(RX)") -Context "grant RX on $TargetAppDir"
 
   # Modify ONLY on explicit runtime write directories
-  foreach ($dir in @($logsDir, $tmpDir, $nextCacheDir)) {
+  foreach ($dir in @($logsDir, $tmpDir, $nextCacheDir, $nextPagesDir)) {
     Invoke-Checked -FilePath "icacls" -Arguments @($dir, "/grant", "${svcPrincipal}:(OI)(CI)(M)") -Context "grant M on $dir"
   }
 
@@ -267,8 +281,8 @@ function Set-DirectoryHardening([string]$TargetAppDir, [string]$SvcName) {
   Invoke-Checked -FilePath "icacls" -Arguments @(
     $envFile,
     "/inheritance:r",
-    "/grant:r", "SYSTEM:(F)",
-    "/grant:r", "Administrators:(F)",
+    "/grant:r", "*S-1-5-18:(F)",
+    "/grant:r", "*S-1-5-32-544:(F)",
     "/grant:r", "${svcPrincipal}:(R)"
   ) -Context "lock down .env.production.local"
 
@@ -278,13 +292,13 @@ function Set-DirectoryHardening([string]$TargetAppDir, [string]$SvcName) {
     Invoke-Checked -FilePath "icacls" -Arguments @(
       $backupEnvFile,
       "/inheritance:r",
-      "/grant:r", "SYSTEM:(F)",
-      "/grant:r", "Administrators:(F)"
+      "/grant:r", "*S-1-5-18:(F)",
+      "/grant:r", "*S-1-5-32-544:(F)"
     ) -Context "lock down .env.backup.local (Administrators + SYSTEM only)"
     Write-Ok "Locked .env.backup.local to SYSTEM and Administrators only (excluded $svcPrincipal)"
   }
 
-  Write-Ok "NTFS ACLs locked: RX on app root, M on logs/tmp/.next/cache, R-only on .env.production.local"
+  Write-Ok "NTFS ACLs locked: no other local users, RX on app root, M on logs/tmp/.next/cache/.next/server/app, R-only on .env.production.local"
 }
 
 function Install-OrUpdateWebService([string]$TargetAppDir, [string]$SvcName, [string]$PgSvcName) {
@@ -298,7 +312,8 @@ function Install-OrUpdateWebService([string]$TargetAppDir, [string]$SvcName, [st
   if (-not (Test-Path -LiteralPath $envFile)) {
     throw "Missing $envFile. Create .env.production.local BEFORE running pnpm build and setup-host.ps1."
   }
-  if ((Get-Content -LiteralPath $envFile -Encoding UTF8 | Where-Object { $_ -match '^\s*CI\s*=\s*\S+' }).Count -gt 0) {
+  # @(...) is required: with no match the pipeline is $null and StrictMode rejects $null.Count
+  if (@(Get-Content -LiteralPath $envFile -Encoding UTF8 | Where-Object { $_ -match '^\s*CI\s*=\s*\S+' }).Count -gt 0) {
     throw "SECURITY FAILURE: $envFile sets CI=... Unset CI in production because CI=true disables fail-closed rate limiting, R2 enforcement, and Turnstile."
   }
   $machineCi = [System.Environment]::GetEnvironmentVariable("CI", "Machine")
@@ -335,7 +350,8 @@ function Install-OrUpdateWebService([string]$TargetAppDir, [string]$SvcName, [st
   Invoke-Checked -FilePath "nssm" -Arguments @("set", $SvcName, "DisplayName", "Al-Ta'lluq Website (Next.js)") -Context "nssm DisplayName"
   Invoke-Checked -FilePath "nssm" -Arguments @("set", $SvcName, "Description", "Al-Ta'lluq Golden corporate website served locally on 127.0.0.1:$AppPort behind Cloudflare Tunnel") -Context "nssm Description"
   Invoke-Checked -FilePath "nssm" -Arguments @("set", $SvcName, "AppDirectory", $TargetAppDir) -Context "nssm AppDirectory"
-  Invoke-Checked -FilePath "nssm" -Arguments @("set", $SvcName, "ObjectName", $svcPrincipal) -Context "nssm ObjectName (virtual low-privilege account)"
+  # sc.exe accepts virtual accounts without a password; not every NSSM release does
+  Invoke-Checked -FilePath "sc.exe" -Arguments @("config", $SvcName, "obj=", $svcPrincipal) -Context "run $SvcName as $svcPrincipal (virtual low-privilege account)"
   Invoke-Checked -FilePath "sc.exe" -Arguments @("sidtype", $SvcName, "unrestricted") -Context "enable per-service SID for $SvcName"
   Invoke-Checked -FilePath "nssm" -Arguments @("set", $SvcName, "Start", "SERVICE_AUTO_START") -Context "nssm Start SERVICE_AUTO_START"
   Invoke-Checked -FilePath "nssm" -Arguments @("set", $SvcName, "DependOnService", $PgSvcName) -Context "nssm DependOnService $PgSvcName"

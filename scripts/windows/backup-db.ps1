@@ -85,7 +85,7 @@ function Send-HealthcheckPing {
 
   $trimmed = $BaseUrl.Trim().TrimEnd("/")
   if ($trimmed -notmatch "^https://[^\s]+$") {
-    Write-Warning "[$(Get-Date -Format 'u')] Ignoring BACKUP_HEALTHCHECK_URL: must be a valid https:// URL."
+    Write-Warning "[$((Get-Date).ToUniversalTime().ToString('u'))] Ignoring BACKUP_HEALTHCHECK_URL: must be a valid https:// URL."
     return
   }
 
@@ -117,12 +117,12 @@ function Send-HealthcheckPing {
       ErrorAction     = "Stop"
     }
     Invoke-WebRequest @requestParams | Out-Null
-    Write-Host "[$(Get-Date -Format 'u')] Healthchecks.io $Status ping sent."
+    Write-Host "[$((Get-Date).ToUniversalTime().ToString('u'))] Healthchecks.io $Status ping sent."
   }
   catch {
     # Never fail the backup (or mask the original backup error) if the monitoring ping fails.
     $pingErr = $_.Exception.Message -replace [regex]::Escape($trimmed), "<redacted-healthcheck-url>"
-    Write-Warning "[$(Get-Date -Format 'u')] Healthchecks.io $Status ping failed (non-fatal): $pingErr"
+    Write-Warning "[$((Get-Date).ToUniversalTime().ToString('u'))] Healthchecks.io $Status ping failed (non-fatal): $pingErr"
   }
 }
 
@@ -174,13 +174,15 @@ try {
 
   # Restrict temp working directory ACL to current user/SYSTEM and Administrators (on Windows)
   if ($env:OS -eq "Windows_NT") {
-    & icacls $workDir /inheritance:r /grant:r "SYSTEM:(OI)(CI)(F)" /grant:r "Administrators:(OI)(CI)(F)" | Out-Null
+    # Well-known SIDs instead of names, so this also works on a non-English Windows
+    & icacls $workDir /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)(F)" /grant:r "*S-1-5-32-544:(OI)(CI)(F)" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Could not lock down the temporary folder $workDir." }
   }
 
   $dumpPath = Join-Path $workDir $baseName
   $encPath  = Join-Path $workDir $encFileName
 
-  Write-Host "[$(Get-Date -Format 'u')] Starting PostgreSQL custom-format dump..."
+  Write-Host "[$((Get-Date).ToUniversalTime().ToString('u'))] Starting PostgreSQL custom-format dump..."
   & pg_dump --format=custom --compress=9 --no-owner --no-privileges --file=$dumpPath $dbUrl
   if ($LASTEXITCODE -ne 0) {
     throw "pg_dump failed with exit code $LASTEXITCODE."
@@ -189,7 +191,7 @@ try {
     throw "pg_dump produced an empty or missing dump file."
   }
 
-  Write-Host "[$(Get-Date -Format 'u')] Encrypting dump with age (authenticated ChaCha20-Poly1305)..."
+  Write-Host "[$((Get-Date).ToUniversalTime().ToString('u'))] Encrypting dump with age (authenticated ChaCha20-Poly1305)..."
   & age --encrypt --recipient $agePublicKey --output $encPath $dumpPath
   if ($LASTEXITCODE -ne 0) {
     throw "age encryption failed with exit code $LASTEXITCODE."
@@ -208,8 +210,10 @@ try {
   $env:AWS_SECRET_ACCESS_KEY     = $r2SecretKey
   $env:AWS_DEFAULT_REGION        = "auto"
   $env:AWS_EC2_METADATA_DISABLED = "true"
+  # R2 does not need the extra checksum trailers that newer AWS CLI versions add by default
+  $env:AWS_REQUEST_CHECKSUM_CALCULATION = "when_required"
 
-  Write-Host "[$(Get-Date -Format 'u')] Uploading s3://$r2Bucket/$objectKey ($($encFileInfo.Length) bytes)..."
+  Write-Host "[$((Get-Date).ToUniversalTime().ToString('u'))] Uploading s3://$r2Bucket/$objectKey ($($encFileInfo.Length) bytes)..."
   & aws s3 cp $encPath "s3://$r2Bucket/$objectKey" `
     --endpoint-url $endpointUrl `
     --no-progress `
@@ -234,7 +238,7 @@ try {
   }
 
   $summary = "Backup verified OK: s3://$r2Bucket/$objectKey ($remoteBytes bytes, sha256=$sha256)"
-  Write-Host "[$(Get-Date -Format 'u')] $summary" -ForegroundColor Green
+  Write-Host "[$((Get-Date).ToUniversalTime().ToString('u'))] $summary" -ForegroundColor Green
   Send-HealthcheckPing -BaseUrl $healthcheckUrl -Status "success" -Message $summary
 }
 catch {

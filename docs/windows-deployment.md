@@ -43,7 +43,7 @@ Step-by-step guide for configuring the client's **Windows PC** (remotely via Any
    - Connect custom domain: `media.al-talluq.com` (Cloudflare automatically adds the DNS record).
    - Your `R2_PUBLIC_BASE_URL` is `https://media.al-talluq.com`.
 6. Create an R2 API Token (**R2 → Manage R2 API Tokens → Create API token**):
-   - Permissions: **Object Read & Write** scoped to `altalluq-public-eu` and `altalluq-private-eu` (create a separate write-only token for `altalluq-backups-eu` so the backup credential cannot touch live public/CV buckets).
+   - Permissions: **Object Read & Write** scoped to `altalluq-public-eu` and `altalluq-private-eu` (create a separate **Object Read & Write** token scoped only to `altalluq-backups-eu` so the backup credential cannot touch live public/CV buckets; R2 has no write-only token, and the script reads the object size back to verify each upload).
    - Copy: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`.
 
 ### 1.3 Create Cloudflare Turnstile Keys (Anti-Spam)
@@ -90,7 +90,7 @@ AnyDesk provides full desktop access to the host PC and **must be locked down be
 ### 2.1 Prevent Sleep & Install Prerequisites
 Open **PowerShell (Run as Administrator)** and install the required tools via `winget`:
 ```powershell
-winget install --exact --id OpenJS.NodeJS.LTS         # Ensure Node.js 24 LTS
+winget install --exact --id OpenJS.NodeJS.24          # Exactly Node.js 24 (the "LTS" package is now Node 26)
 winget install --exact --id Git.Git
 winget install --exact --id PostgreSQL.PostgreSQL.17  # Add C:\Program Files\PostgreSQL\17\bin to System PATH
 winget install --exact --id Cloudflare.cloudflared
@@ -226,7 +226,7 @@ Run [`scripts/windows/setup-host.ps1`](../scripts/windows/setup-host.ps1) in **P
 - Disables sleep, hibernation, and AC disk spindown (`powercfg`)
 - Audits PostgreSQL for **localhost-only binding** (`127.0.0.1`/`::1`) and `Automatic` startup
 - Installs `AlTalluqWeb` via NSSM running `node.exe` directly under the **low-privilege Windows Virtual Service Account `NT SERVICE\AlTalluqWeb`** (NOT `LocalSystem`, NOT `Administrator`), with `DependOnService` on PostgreSQL, `SERVICE_AUTO_START`, and crash auto-restart
-- Locks NTFS ACLs (`icacls`): read/execute only on app code, modify only on `logs/`, `tmp/`, `.next/cache/`, and restricts `.env.production.local` strictly to `SYSTEM`, `Administrators`, and `NT SERVICE\AlTalluqWeb` (read-only)
+- Locks NTFS ACLs (`icacls`): removes the inherited "Authenticated Users: Modify" right that every folder under `C:\` starts with, then read/execute only on app code, modify only on `logs/`, `tmp/`, `.next/cache/`, `.next/server/app/` (Next.js rewrites published pages there), and restricts `.env.production.local` strictly to `SYSTEM`, `Administrators`, and `NT SERVICE\AlTalluqWeb` (read-only)
 - Probes `http://127.0.0.1:3000/api/health` and confirms port `3000` binds strictly to `127.0.0.1`
 
 ```powershell
@@ -251,6 +251,20 @@ cloudflared service install <YOUR_CLOUDFLARE_TUNNEL_TOKEN>
 2. In `/admin/media`, upload:
    - The **12 curated v2 WebP photos** (re-attaching covers to all 6 services in `/admin/services` and publishing 12 items in `/admin/gallery` so zero `/api/media/local/` URLs remain).
    - Client-approved **logo** (`AL Ta'lluq Golden`, high-res transparent PNG) and **OG image** (`1200×630` PNG), then attach them in `/admin/settings` and clear `logo_media_id` and `og_image_media_id` from `placeholder_fields`.
+
+### 3.6 Installing Later Updates
+Run in **PowerShell (Administrator)**. The site is offline for a few minutes while it builds:
+```powershell
+cd C:\srv\altalluq
+powershell -ExecutionPolicy Bypass -File .\scripts\windows\backup-db.ps1   # stop here if this fails
+nssm stop AlTalluqWeb
+git pull --ff-only
+pnpm install --frozen-lockfile
+pnpm db:migrate    # needs DATABASE_URL / DATABASE_URL_DIRECT set as in 3.3
+pnpm build
+powershell -ExecutionPolicy Bypass -File .\scripts\windows\setup-host.ps1   # restarts the service
+```
+Always finish with `setup-host.ps1`: `pnpm build` recreates `.next`, and the script gives the service back its write access there.
 
 ---
 

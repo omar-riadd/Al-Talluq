@@ -170,7 +170,9 @@ $ledgerSecret    = Get-ConfigValue -FileVars $prodCfg -Name "R2_SECRET_ACCESS_KE
 $cleanLedgerPref = $ErasureLedgerPrefix.Trim("/")
 
 $endpointUrl     = "https://$r2AccountId.eu.r2.cloudflarestorage.com"
-$utcTag          = (Get-Date).ToUniversalTime().ToString("yyyyMMdd_HHmmss'Z'")
+# Lower-case only: PowerShell 5.1 drops the inner double quotes of native arguments, PostgreSQL
+# then folds the name to lower case, and a "Z" here would make the clean-up command miss the database.
+$utcTag          = (Get-Date).ToUniversalTime().ToString("yyyyMMdd_HHmmss'z'")
 $stageDbName     = "altalluq_restore_stage"
 $rollbackDbName  = "${TargetDbName}_pre_restore_${utcTag}"
 $stageDbUrl      = Replace-DatabaseNameInUrl -Url $AdminDatabaseUrl -NewDbName $stageDbName
@@ -178,13 +180,15 @@ $stageDbUrl      = Replace-DatabaseNameInUrl -Url $AdminDatabaseUrl -NewDbName $
 $workDir = Join-Path ([System.IO.Path]::GetTempPath()) ("altalluq-prod-restore-" + [System.Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $workDir -Force | Out-Null
 if ($env:OS -eq "Windows_NT") {
-  & icacls $workDir /inheritance:r /grant:r "SYSTEM:(OI)(CI)(F)" /grant:r "Administrators:(OI)(CI)(F)" | Out-Null
+  & icacls $workDir /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)(F)" /grant:r "*S-1-5-32-544:(OI)(CI)(F)" | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "Could not lock down the temporary folder $workDir." }
 }
 
 $tempIdentityPath = $null
 $resolvedIdentity = $null
 $stageCreated     = $false
 $swapped          = $false
+$servicesStopped  = $false
 $hadCloudflared   = $false
 
 $prevAwsKey    = $env:AWS_ACCESS_KEY_ID
@@ -225,6 +229,7 @@ try {
 
   # 2. Stop public ingress and web app FIRST (keep site strictly offline during recovery)
   Write-Host "`n==> Step 1: Stopping $CloudflaredServiceName and $WebServiceName..." -ForegroundColor Cyan
+  $servicesStopped = $true
   $hadCloudflared = Stop-ServiceAndVerify -SvcName $CloudflaredServiceName
   [void](Stop-ServiceAndVerify -SvcName $WebServiceName)
 
@@ -420,7 +425,7 @@ END
 
   Write-Host "`nProduction restore COMPLETED cleanly from s3://$backupBucket/$targetKey." -ForegroundColor Green
   Write-Host "IMPORTANT: Once you verify https://al-talluq.com, drop the old pre-restore snapshot so erased data does not linger locally:" -ForegroundColor Yellow
-  Write-Host "  psql `"<ADMIN_DATABASE_URL>`" -c `"DROP DATABASE IF EXISTS \`"$rollbackDbName\`" WITH (FORCE);`""
+  Write-Host "  psql `"<ADMIN_DATABASE_URL>`" -c `"DROP DATABASE $rollbackDbName WITH (FORCE);`""
 }
 finally {
   $env:AWS_ACCESS_KEY_ID         = $prevAwsKey
@@ -428,6 +433,11 @@ finally {
   $env:AWS_DEFAULT_REGION        = $prevAwsRegion
   $env:AWS_EC2_METADATA_DISABLED = $prevAwsImds
 
+  if ($servicesStopped -and -not $swapped) {
+    Write-Host "`nThe restore did not finish. '$TargetDbName' was not replaced and the website is still OFFLINE." -ForegroundColor Yellow
+    Write-Host "Fix the error and run this script again, or bring the old site back with:" -ForegroundColor Yellow
+    Write-Host "  Start-Service $WebServiceName; Start-Service $CloudflaredServiceName" -ForegroundColor Yellow
+  }
   if ($stageCreated -and -not $swapped) {
     & psql $AdminDatabaseUrl -v ON_ERROR_STOP=0 -c "DROP DATABASE IF EXISTS `"$stageDbName`" WITH (FORCE);" | Out-Null
   }

@@ -86,6 +86,19 @@ function Assert-ToolExists([string]$ToolName) {
   }
 }
 
+# Windows PowerShell 5.1 turns ANY redirected stderr line of a native program into a terminating
+# error while $ErrorActionPreference is "Stop", even when that failure is the expected result.
+function Invoke-NativeExpectingFailure([scriptblock]$Command) {
+  $previous = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try {
+    & $Command 2>$null | Out-Null
+    return $LASTEXITCODE
+  } finally {
+    $ErrorActionPreference = $previous
+  }
+}
+
 function Replace-DatabaseNameInUrl([string]$Url, [string]$NewDbName) {
   $uriBuilder = New-Object System.UriBuilder($Url)
   $uriBuilder.Path = "/$NewDbName"
@@ -139,7 +152,8 @@ $testDbUrl = Replace-DatabaseNameInUrl -Url $resolvedAdminUrl -NewDbName $TestDb
 $workDir = Join-Path ([System.IO.Path]::GetTempPath()) ("altalluq-restore-drill-" + [System.Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $workDir -Force | Out-Null
 if ($env:OS -eq "Windows_NT") {
-  & icacls $workDir /inheritance:r /grant:r "SYSTEM:(OI)(CI)(F)" /grant:r "Administrators:(OI)(CI)(F)" | Out-Null
+  & icacls $workDir /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)(F)" /grant:r "*S-1-5-32-544:(OI)(CI)(F)" | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "Could not lock down the temporary folder $workDir." }
 }
 
 $tempIdentityPath = $null
@@ -227,8 +241,10 @@ try {
     $bytes[$bytes.Length - 1] = ($bytes[$bytes.Length - 1] -bxor 0x01)
     [System.IO.File]::WriteAllBytes($tamperedPath, $bytes)
 
-    & age --decrypt --identity $resolvedIdentity --output $tamperedOut $tamperedPath 2>$null
-    if ($LASTEXITCODE -eq 0) {
+    $tamperExit = Invoke-NativeExpectingFailure {
+      & age --decrypt --identity $resolvedIdentity --output $tamperedOut $tamperedPath
+    }
+    if ($tamperExit -eq 0) {
       throw "SECURITY FAILURE: age decrypted a tampered ciphertext without error!"
     }
     Remove-Item -LiteralPath $tamperedPath -Force -ErrorAction SilentlyContinue
