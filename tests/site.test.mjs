@@ -159,3 +159,19 @@ describe("privacy and security", () => {
     );
   });
 });
+
+test("the company cover is the first thing on the home page", () => {
+  for (const [lang, own, other] of [
+    ["ar", "مؤسسة التألق الذهبية", "Al-Ta&#39;lluq Golden"],
+    ["en", "Al-Ta&#39;lluq Golden", "مؤسسة التألق الذهبية"],
+  ]) {
+    const page = readFileSync(join(dist, lang, "index.html"), "utf8");
+    const afterBody = page.slice(page.indexOf("<body>") + 6).trimStart();
+    assert.ok(afterBody.startsWith('<section class="cover"'), `${lang}: something comes before the cover`);
+    const cover = afterBody.slice(0, afterBody.indexOf("</section>"));
+    for (const name of [own, other]) assert.ok(cover.includes(name), `${lang}: ${name} is missing`);
+    assert.equal(page.match(/<h1/g).length, 1);
+  }
+  const inner = readFileSync(join(dist, "ar", "about", "index.html"), "utf8");
+  assert.ok(!inner.includes('class="cover"'), "the cover belongs on the home page only");
+});
