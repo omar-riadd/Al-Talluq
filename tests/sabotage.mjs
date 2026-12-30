@@ -51,7 +51,7 @@ const BREAKS = [
   ["last save wins", A, "WHERE id = :id AND version = :version", "WHERE id = :id AND :version = :version"],
   ["hidden projects shown", D, "WHERE published = 1 ORDER", "ORDER"],
   ["damaged backups accepted", S, "decipher.setAuthTag(data.subarray(12, 28));\n  return Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]);", "decipher.setAuthTag(data.subarray(12, 28));\n  return decipher.update(data.subarray(28));"],
-  ["AI label missing", "src/pages.mjs", '<span class="tag-illustration">${t(text.illustration)}</span>', "", "needs pictures"],
+  ["AI label missing", "src/pages.mjs", '<span class="tag-illustration">${t(text.illustration)}</span>', ""],
 ];
 
 /** Which tests should notice. Everything else is the security suite. */
