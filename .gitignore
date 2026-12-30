@@ -1,0 +1,7 @@
+dist/
+node_modules/
+__pycache__/
+# client originals never go in this repo
+_material/
+*.pdf
+*.zip
