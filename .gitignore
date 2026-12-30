@@ -5,3 +5,8 @@ __pycache__/
 _material/
 *.pdf
 *.zip
+
+# the database, its keys and backups
+data/
+*.db
+*.key
