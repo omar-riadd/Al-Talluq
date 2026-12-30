@@ -402,7 +402,14 @@ export function createApp({ db, dataDir, secretKey, origin, proxyHeader = null, 
       const form = post ? await readForm(req) : null;
       if (post) requireToken(session, form);
       // The secret travels in the page, sealed, and is saved only once a code proves it works
-      const secret = post ? unseal(secretKey, form.sealed).toString() : `${session.user_id}:${newTotpSecret()}`;
+      let secret = `${session.user_id}:${newTotpSecret()}`;
+      if (post) {
+        try {
+          secret = unseal(secretKey, form.sealed).toString();
+        } catch {
+          secret = ""; // changed on the way: refused below
+        }
+      }
       const [owner, key] = secret.split(":");
       if (Number(owner) !== session.user_id) throw new Stop(403, "The form expired. Go back and try again.");
       if (post && checkCode(session, key, form.code)) {
@@ -470,11 +477,12 @@ export function createApp({ db, dataDir, secretKey, origin, proxyHeader = null, 
 
     if (parts[0] === "messages") {
       if (parts.length === 1 && !post) {
-        const pageNumber = Math.max(1, Math.trunc(Number(url.searchParams.get("page"))) || 1);
         const size = 50;
-        const total = q("SELECT count(*) AS n FROM inquiries").get().n;
+        const pages = Math.ceil(q("SELECT count(*) AS n FROM inquiries").get().n / size) || 1;
+        const wanted = Math.trunc(Number(url.searchParams.get("page"))) || 1;
+        const pageNumber = Math.min(Math.max(wanted, 1), pages);
         const rows = q("SELECT id, created_at, name, company, service, status FROM inquiries ORDER BY created_at DESC, id LIMIT ? OFFSET ?").all(size, (pageNumber - 1) * size);
-        return { status: 200, body: views.messageList(session, rows, pageNumber, Math.ceil(total / size)) };
+        return { status: 200, body: views.messageList(session, rows, pageNumber, pages) };
       }
       if (parts[1] === "export" && parts.length === 2 && post) {
         requireRole(session, "admin");
