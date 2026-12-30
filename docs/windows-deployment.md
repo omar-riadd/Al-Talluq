@@ -200,7 +200,7 @@ psql $env:DATABASE_URL -v ON_ERROR_STOP=1 -f C:\temp\altalluq-cms-export.sql
 Remove-Item C:\temp\altalluq-cms-export.sql -Force
 ```
 
-**Option 2 — Fresh baseline seed (if not importing curated dev content):**
+**Option 2 — Fresh baseline seed (test installs only):** the seed is behind the curated content (32 published projects instead of 38), so do not launch with it.
 ```powershell
 pnpm db:seed
 ```
