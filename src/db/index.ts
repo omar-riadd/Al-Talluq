@@ -7,10 +7,19 @@ const globalForDb = globalThis as unknown as {
 };
 
 function createPool(): Pool {
-  return new Pool({
+  const created = new Pool({
     connectionString: process.env.DATABASE_URL,
     max: process.env.NODE_ENV === "production" ? 10 : 5,
+    // Give up on a frozen database instead of leaving visitors on an endless spinner
+    connectionTimeoutMillis: 5_000,
+    query_timeout: 15_000,
+    keepAlive: true,
   });
+  // Without a listener, losing an idle connection (e.g. PostgreSQL restarting) is an uncaught exception
+  created.on("error", (err) => {
+    console.error("[db] Idle PostgreSQL connection lost:", err.message);
+  });
+  return created;
 }
 
 export const pool: Pool = globalForDb.pgPool ?? createPool();
