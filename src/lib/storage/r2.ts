@@ -92,6 +92,10 @@ function getS3Client(config: R2Config): S3Client {
   }
   const client = new S3Client({
     region: "auto",
+    // The SDK default signs the checksum of an EMPTY body into presigned PUT URLs, so the
+    // storage server would refuse every real file uploaded with them.
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
     endpoint: `https://${config.accountId}.eu.r2.cloudflarestorage.com`,
     credentials: {
       accessKeyId: config.accessKeyId,
