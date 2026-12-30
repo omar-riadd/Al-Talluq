@@ -11,6 +11,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  windows-scripts:
+    name: Windows Host Scripts (PowerShell 5.1)
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check host scripts
+        shell: powershell
+        run: .\tests\windows\host-scripts.test.ps1
+
   verify:
     name: Typecheck, Lint, Test, Build & E2E
     runs-on: ubuntu-latest
