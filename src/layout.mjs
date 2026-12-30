@@ -120,7 +120,7 @@ export const CSP =
   "default-src 'none'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; " +
   "connect-src 'self'; form-action 'self' https://wa.me; base-uri 'none'";
 
-export function layout(page, { title, description, body, image }) {
+export function layout(page, { title, description, body, image, cover = "" }) {
   const { t, code, lang } = page;
   const fullTitle = page.path === "" ? t(company.name) : `${title} | ${t(company.short)}`;
   const url = (l) => `${config.origin}/${l}/${page.path ? `${page.path}/` : ""}`;
@@ -151,6 +151,7 @@ ${config.allowIndexing ? "" : raw('<meta name="robots" content="noindex, nofollo
 <script src="${page.asset("site.js")}" defer></script>
 </head>
 <body>
+${cover}
 ${header(page)}
 <main id="main">${body}</main>
 ${footer(page)}

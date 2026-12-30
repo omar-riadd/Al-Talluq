@@ -1,5 +1,6 @@
 import { about, company, credentials, services } from "../content/company.mjs";
 import { clients, projects as contentProjects, regions } from "../content/projects.mjs";
+import { cover } from "./cover.mjs";
 import { html, raw } from "./html.mjs";
 import {
   drawing,
@@ -84,7 +85,6 @@ function home(page) {
     "green-belt-taqah",
   ];
   const featured = featuredIds.map((id) => completed.find((p) => p.id === id)).filter(Boolean);
-  const heroProject = ongoing.find((p) => p.id === "sadah-wali-residence");
   const stats = [
     [completed.length, ["مشروعاً منتهياً", "completed projects"]],
     [ongoing.length, ["قيد التنفيذ الآن", "under construction now"]],
@@ -94,20 +94,8 @@ function home(page) {
   return {
     title: t(company.name),
     description: t(company.tagline),
-    body: html`<section class="hero"><div class="wrap hero-grid">
-  <div>
-    <p class="hero-line">${t(["صلالة، سلطنة عُمان", "Salalah, Sultanate of Oman"])} · ${t(["السجل التجاري", "C.R."])} <span dir="ltr">${company.cr}</span></p>
-    <h1>${t(company.name)}</h1>
-    <p class="lead">${t(company.tagline)}</p>
-    <p class="buttons"><a class="button" href="${link("projects")}">${t(["استعرض المشاريع", "See the projects"])}</a><a class="button line" href="${link("contact")}">${t(text.quote)}</a></p>
-  </div>
-  <figure class="hero-photo">
-    ${photo(page, "sadah-frame", t(["مبنى سكن والي سدح قيد الإنشاء، ديسمبر 2026", "The Wali's residence in Sadah under construction, December 2026"]), { sizes: "(min-width: 900px) 560px, 100vw", eager: true })}
-    ${heroProject ? html`<figcaption><a href="${link(`projects/${heroProject.id}`)}">${t(heroProject.title)}</a><span>${t(text.status.ongoing)}</span></figcaption>` : ""}
-  </figure>
-</div></section>
-
-<section class="stats" aria-label="${t(["أرقام المؤسسة", "Key figures"])}"><div class="wrap"><dl>
+    cover: cover(page),
+    body: html`<section class="stats" aria-label="${t(["أرقام المؤسسة", "Key figures"])}"><div class="wrap"><dl>
 ${stats.map(([n, label]) => html`<div><dt>${t(label)}</dt><dd>${n}</dd></div>`)}
 </dl></div></section>
 
