@@ -87,6 +87,18 @@ export function InquiryForm({ locale, services, turnstileSiteKey }: InquiryFormP
     }
   };
 
+  /** Arrow keys move between tabs; "next" is to the left in Arabic. */
+  const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    const forward = locale === "ar" ? "ArrowLeft" : "ArrowRight";
+    const backward = locale === "ar" ? "ArrowRight" : "ArrowLeft";
+    if (event.key !== forward && event.key !== backward) return;
+    event.preventDefault();
+    const step = event.key === forward ? 1 : TABS.length - 1;
+    const next = TABS[(TABS.indexOf(activeTab) + step) % TABS.length]!;
+    handleTabChange(next);
+    document.getElementById(`inquiry-tab-${next}`)?.focus();
+  };
+
   const handleCvChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0] ?? null;
     setCvError(null);
@@ -248,7 +260,11 @@ export function InquiryForm({ locale, services, turnstileSiteKey }: InquiryFormP
               key={tab}
               type="button"
               role="tab"
+              id={`inquiry-tab-${tab}`}
               aria-selected={selected}
+              aria-controls="inquiry-panel"
+              tabIndex={selected ? 0 : -1}
+              onKeyDown={handleTabKeyDown}
               data-testid={`inquiry-tab-${tab}`}
               onClick={() => handleTabChange(tab)}
               className={`min-h-11 border px-4 py-2 text-sm font-semibold transition-colors ${
@@ -285,7 +301,13 @@ export function InquiryForm({ locale, services, turnstileSiteKey }: InquiryFormP
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-6 grid gap-5 sm:grid-cols-2">
+      <form
+        id="inquiry-panel"
+        aria-labelledby={`inquiry-tab-${activeTab}`}
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        className="mt-6 grid gap-5 sm:grid-cols-2"
+      >
         <div className="space-y-1.5">
           <label htmlFor="inquiry-fullName" className="block text-sm font-semibold text-ink">
             {tInquiry("labels.fullName")} *
@@ -296,11 +318,13 @@ export function InquiryForm({ locale, services, turnstileSiteKey }: InquiryFormP
             autoComplete="name"
             maxLength={INQUIRY_FIELD_LIMITS.fullNameMax}
             {...register("fullName")}
+            aria-invalid={errors.fullName ? true : undefined}
+            aria-describedby={errors.fullName ? "inquiry-fullName-error" : undefined}
             className="min-h-11 w-full border border-line bg-field px-3.5 py-2 text-sm text-ink"
             style={{ borderRadius: "var(--theme-radius)" }}
           />
           {errors.fullName ? (
-            <p className="text-xs font-medium text-red-700">
+            <p id="inquiry-fullName-error" className="text-xs font-medium text-red-700">
               {resolveErrorText(errors.fullName.message)}
             </p>
           ) : null}
@@ -316,11 +340,13 @@ export function InquiryForm({ locale, services, turnstileSiteKey }: InquiryFormP
             autoComplete="organization"
             maxLength={INQUIRY_FIELD_LIMITS.companyNameMax}
             {...register("companyName")}
+            aria-invalid={errors.companyName ? true : undefined}
+            aria-describedby={errors.companyName ? "inquiry-companyName-error" : undefined}
             className="min-h-11 w-full border border-line bg-field px-3.5 py-2 text-sm text-ink"
             style={{ borderRadius: "var(--theme-radius)" }}
           />
           {errors.companyName ? (
-            <p className="text-xs font-medium text-red-700">
+            <p id="inquiry-companyName-error" className="text-xs font-medium text-red-700">
               {resolveErrorText(errors.companyName.message)}
             </p>
           ) : null}
@@ -338,11 +364,13 @@ export function InquiryForm({ locale, services, turnstileSiteKey }: InquiryFormP
             placeholder="+968 9XXXXXXX"
             maxLength={INQUIRY_FIELD_LIMITS.phoneMax}
             {...register("phone")}
+            aria-invalid={errors.phone ? true : undefined}
+            aria-describedby={errors.phone ? "inquiry-phone-error" : undefined}
             className="min-h-11 w-full border border-line bg-field px-3.5 py-2 text-start text-sm text-ink"
             style={{ borderRadius: "var(--theme-radius)" }}
           />
           {errors.phone ? (
-            <p className="text-xs font-medium text-red-700">
+            <p id="inquiry-phone-error" className="text-xs font-medium text-red-700">
               {resolveErrorText(errors.phone.message)}
             </p>
           ) : null}
@@ -360,11 +388,13 @@ export function InquiryForm({ locale, services, turnstileSiteKey }: InquiryFormP
             placeholder="name@example.com"
             maxLength={INQUIRY_FIELD_LIMITS.emailMax}
             {...register("email")}
+            aria-invalid={errors.email ? true : undefined}
+            aria-describedby={errors.email ? "inquiry-email-error" : undefined}
             className="min-h-11 w-full border border-line bg-field px-3.5 py-2 text-start text-sm text-ink"
             style={{ borderRadius: "var(--theme-radius)" }}
           />
           {errors.email ? (
-            <p className="text-xs font-medium text-red-700">
+            <p id="inquiry-email-error" className="text-xs font-medium text-red-700">
               {resolveErrorText(errors.email.message)}
             </p>
           ) : null}
@@ -400,11 +430,13 @@ export function InquiryForm({ locale, services, turnstileSiteKey }: InquiryFormP
             type="text"
             maxLength={INQUIRY_FIELD_LIMITS.subjectOrCategoryMax}
             {...register("subjectOrCategory")}
+            aria-invalid={errors.subjectOrCategory ? true : undefined}
+            aria-describedby={errors.subjectOrCategory ? "inquiry-subject-error" : undefined}
             className="min-h-11 w-full border border-line bg-field px-3.5 py-2 text-sm text-ink"
             style={{ borderRadius: "var(--theme-radius)" }}
           />
           {errors.subjectOrCategory ? (
-            <p className="text-xs font-medium text-red-700">
+            <p id="inquiry-subject-error" className="text-xs font-medium text-red-700">
               {resolveErrorText(errors.subjectOrCategory.message)}
             </p>
           ) : null}
@@ -421,17 +453,23 @@ export function InquiryForm({ locale, services, turnstileSiteKey }: InquiryFormP
               type="file"
               accept="application/pdf,.pdf"
               onChange={handleCvChange}
+              aria-invalid={cvError ? true : undefined}
+              aria-describedby={cvError ? "inquiry-cv-hint inquiry-cv-error" : "inquiry-cv-hint"}
               data-testid="career-cv-input"
               className="block w-full border border-line bg-field px-3 py-2 text-sm text-ink file:me-3 file:border-0 file:bg-brand file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-on-brand"
               style={{ borderRadius: "var(--theme-radius)" }}
             />
-            <p className="text-xs text-ink-muted">
+            <p id="inquiry-cv-hint" className="text-xs text-ink-muted">
               {cvFile
                 ? `${cvFile.name} (${Math.ceil(cvFile.size / 1024)} KB)`
                 : tInquiry("labels.cvHint")}
             </p>
             {cvError ? (
-              <p data-testid="career-cv-error" className="text-xs font-medium text-red-700">
+              <p
+                id="inquiry-cv-error"
+                data-testid="career-cv-error"
+                className="text-xs font-medium text-red-700"
+              >
                 {cvError}
               </p>
             ) : null}
@@ -447,11 +485,13 @@ export function InquiryForm({ locale, services, turnstileSiteKey }: InquiryFormP
             rows={5}
             maxLength={INQUIRY_FIELD_LIMITS.messageMax}
             {...register("message")}
+            aria-invalid={errors.message ? true : undefined}
+            aria-describedby={errors.message ? "inquiry-message-error" : undefined}
             className="w-full border border-line bg-field px-3.5 py-2.5 text-sm text-ink"
             style={{ borderRadius: "var(--theme-radius)" }}
           />
           {errors.message ? (
-            <p className="text-xs font-medium text-red-700">
+            <p id="inquiry-message-error" className="text-xs font-medium text-red-700">
               {resolveErrorText(errors.message.message)}
             </p>
           ) : null}
@@ -463,6 +503,8 @@ export function InquiryForm({ locale, services, turnstileSiteKey }: InquiryFormP
             <input
               type="checkbox"
               {...register("consentAccepted")}
+              aria-invalid={errors.consentAccepted ? true : undefined}
+              aria-describedby={errors.consentAccepted ? "inquiry-consent-error" : undefined}
               data-testid="pdpl-consent-checkbox"
               className="mt-1 h-4 w-4 shrink-0 accent-brand"
             />
@@ -478,7 +520,11 @@ export function InquiryForm({ locale, services, turnstileSiteKey }: InquiryFormP
             </span>
           </label>
           {errors.consentAccepted ? (
-            <p data-testid="pdpl-consent-error" className="text-xs font-medium text-red-700">
+            <p
+              id="inquiry-consent-error"
+              data-testid="pdpl-consent-error"
+              className="text-xs font-medium text-red-700"
+            >
               {resolveErrorText(errors.consentAccepted.message)}
             </p>
           ) : null}
