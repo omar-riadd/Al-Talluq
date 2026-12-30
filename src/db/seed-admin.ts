@@ -1,9 +1,9 @@
 import crypto from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, like } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { hashPassword } from "better-auth/crypto";
-import { account, user } from "./schema/auth.ts";
+import { account, session, user, verification } from "./schema/auth.ts";
 
 async function seedAdmin() {
   const databaseUrl = process.env.DATABASE_URL_DIRECT ?? process.env.DATABASE_URL;
@@ -59,6 +59,16 @@ async function seedAdmin() {
           .update(account)
           .set({ password: passwordHash, updatedAt: new Date() })
           .where(and(eq(account.userId, existingUser.id), eq(account.providerId, "credential")));
+        // An emergency reset must also end stolen sessions and forget remembered devices.
+        await db.delete(session).where(eq(session.userId, existingUser.id));
+        await db
+          .delete(verification)
+          .where(
+            and(
+              eq(verification.value, existingUser.id),
+              like(verification.identifier, "trust-device-%"),
+            ),
+          );
         console.log(`Updated existing admin user (${email}) and reset password.`);
       } else {
         console.log(`Admin user (${email}) already exists; ensured role=admin and is_active=true.`);

@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq, like } from "drizzle-orm";
 import { headers as nextHeaders } from "next/headers";
 import { db } from "@/db";
-import { session, user } from "@/db/schema/auth";
+import { session, user, verification } from "@/db/schema/auth";
 import { auth } from "@/lib/auth";
 
 export type UserRole = "admin" | "editor";
@@ -56,6 +56,27 @@ export interface RequireAuthOptions {
 /** Immediately invalidates all active sessions for a user in PostgreSQL. */
 export async function revokeUserSessions(userId: string): Promise<void> {
   await db.delete(session).where(eq(session.userId, userId));
+}
+
+/** Matches the identifier Better Auth gives "trust this device" records. */
+const TRUSTED_DEVICE_PREFIX = "trust-device-";
+
+/**
+ * Deletes a user's "trust this device" records. Better Auth keeps them for 30 days, and a
+ * remembered device skips the TOTP step, so any credential reset must also forget devices.
+ */
+export async function revokeTrustedDevices(
+  userId: string,
+  executor: Pick<typeof db, "delete"> = db,
+): Promise<void> {
+  await executor
+    .delete(verification)
+    .where(
+      and(
+        eq(verification.value, userId),
+        like(verification.identifier, `${TRUSTED_DEVICE_PREFIX}%`),
+      ),
+    );
 }
 
 export async function requireAuth(options: RequireAuthOptions = {}): Promise<AuthenticatedUser> {

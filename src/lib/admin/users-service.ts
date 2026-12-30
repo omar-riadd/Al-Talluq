@@ -6,7 +6,7 @@ import { db } from "@/db";
 import { account, session, twoFactor, user } from "@/db/schema/auth";
 import { auditLogs } from "@/db/schema/ops";
 import { CmsNotFoundError } from "@/lib/admin/cms-service";
-import { AuthError, requireAuth } from "@/lib/auth-guard";
+import { AuthError, requireAuth, revokeTrustedDevices } from "@/lib/auth-guard";
 
 export class UserManagementError extends Error {
   readonly status: 400 | 409;
@@ -250,6 +250,7 @@ export async function updateAdminUser(
     // Immediately revoke all active sessions on deactivation or role downgrade
     if (!parsed.isActive || (target.role === "admin" && parsed.role !== "admin")) {
       await tx.delete(session).where(eq(session.userId, targetUserId));
+      await revokeTrustedDevices(targetUserId, tx);
     }
 
     await tx.insert(auditLogs).values({
@@ -316,6 +317,7 @@ export async function resetAdminUserPassword(
       .where(eq(user.id, targetUserId));
 
     await tx.delete(session).where(eq(session.userId, targetUserId));
+    await revokeTrustedDevices(targetUserId, tx);
 
     await tx.insert(auditLogs).values({
       userId: actor.id,
@@ -360,6 +362,7 @@ export async function resetAdminUserTwoFactor(
       .set({ twoFactorEnabled: false, updatedAt: now })
       .where(eq(user.id, targetUserId));
     await tx.delete(session).where(eq(session.userId, targetUserId));
+    await revokeTrustedDevices(targetUserId, tx);
 
     await tx.insert(auditLogs).values({
       userId: actor.id,
@@ -426,6 +429,7 @@ export async function changeOwnPassword(
     await tx
       .delete(session)
       .where(and(eq(session.userId, actor.id), ne(session.id, actor.sessionId)));
+    await revokeTrustedDevices(actor.id, tx);
     await tx.insert(auditLogs).values({
       userId: actor.id,
       action: "password_change",

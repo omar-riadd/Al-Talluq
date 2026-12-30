@@ -6,6 +6,9 @@ import { twoFactor } from "better-auth/plugins/two-factor";
 import { db } from "@/db";
 import * as authSchema from "@/db/schema/auth";
 
+/** Same rule as the admin forms, so the raw `/api/auth/change-password` endpoint cannot bypass it. */
+export const MIN_STAFF_PASSWORD_LENGTH = 12;
+
 export const auth = betterAuth({
   appName: "Al-Ta'lluq Golden Admin",
   baseURL: process.env.BETTER_AUTH_URL ?? "http://localhost:3000",
@@ -24,7 +27,7 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     disableSignUp: true,
-    minPasswordLength: 10,
+    minPasswordLength: MIN_STAFF_PASSWORD_LENGTH,
   },
   user: {
     additionalFields: {
