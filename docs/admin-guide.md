@@ -34,7 +34,6 @@
 | إنشاء وتعديل ونشر المحتوى (المشاريع، الخدمات، الشهادات، العملاء، المعرض، النصوص، المحطات، الهيكل التنظيمي، المعدات، الأخبار) | نعم | نعم |
 | حذف أي سجل محتوى أو ملف وسائط نهائياً | نعم | لا (يمكن تحويل السجل إلى **مسودة** أو **خاص**) |
 | رفع الصور (`JPEG` / `PNG` / `WebP`) وملفات `PDF` حتى 4 ميجابايت في مكتبة الوسائط (`/admin/media`) | نعم | نعم |
-| رفع ملفات `PDF` كبيرة حتى 20 ميجابايت (مثل ملف تعريف المؤسسة) | نعم | لا |
 | عرض إعدادات الموقع والمظهر (`/admin/settings`) | تعديل كامل | عرض فقط (`عرض فقط (محرر)`) |
 | مبدّل التصميم الفوري (`Design 1 – 4`) ومفاتيح إظهار/إخفاء الأقسام | نعم | لا |
 | عرض صندوق الطلبات (`/admin/inquiries`)، وتنزيل السيرة الذاتية، وتحديث الحالة والملاحظات | نعم | نعم |
@@ -69,7 +68,7 @@
 ## 4. مكتبة الوسائط (`/admin/media`)
 
 - **الصيغ المدعومة:** الصور (`JPEG`، `PNG`، `WebP`) وملفات `PDF` فقط. *(يُرفض رفع ملفات `SVG` أو أي صيغ تنفيذية لأسباب أمنية).*
-- **الحد الأقصى للحجم:** 4 ميجابايت للصور وملفات PDF المباشرة (وحتى 20 ميجابايت لملفات PDF عبر المدير فقط).
+- **الحد الأقصى للحجم:** 4 ميجابايت للصور وملفات PDF المباشرة.
 - **المعالجة التلقائية:** يقوم النظام تلقائياً بحذف بيانات الكاميرا والموقع الجغرافي (EXIF/GPS) وتحويل الصور إلى صيغة `WebP` محسّنة للسرعة دون فقدان الشفافية.
 - **النص البديل (Alt Text):** اكتب وصفاً مختصراً بالعربية والإنجليزية لكل صورة لدعم إمكانية الوصول ومحركات البحث، ثم اختر الصورة من القائمة داخل صفحات المشاريع أو الخدمات أو المعرض أو الإعدادات.
 
@@ -157,7 +156,6 @@
 | Create, edit & publish CMS items (Projects, Services, Credentials & Awards, Clients, Gallery, Content & Legal, Timeline, Org Chart, Equipment Fleet, News) | Yes | Yes |
 | Permanently delete CMS records or media assets | Yes | No (can switch status to **Draft** or **Private**) |
 | Upload raster images (`JPEG`, `PNG`, `WebP`) & PDFs up to 4 MB in Media Library (`/admin/media`) | Yes | Yes |
-| Upload large presigned PDFs up to 20 MB (e.g., Company Profile PDF) | Yes | No |
 | Site Settings & Theme (`/admin/settings`) | Full edit | Read-only (`Read-Only (Editor)`) |
 | 1-Click Theme Switcher (`Design 1 – 4`) & section visibility toggles | Yes | No |
 | View Inquiry Inbox (`/admin/inquiries`), download private CVs, update status & internal notes | Yes | Yes |
@@ -192,7 +190,7 @@ Every CMS item uses one of three statuses:
 ## 4. Media Library (`/admin/media`)
 
 - **Allowed formats:** Magic-byte-verified `JPEG`, `PNG`, `WebP`, and `PDF` only (`SVG` and executable formats are rejected for security).
-- **Size limits:** Up to **4 MB** for images and direct PDFs; up to **20 MB** for admin-only presigned PDFs.
+- **Size limits:** Up to **4 MB** for images and PDFs.
 - **Automatic processing:** Uploaded images are automatically stripped of EXIF/GPS camera metadata and converted to optimized, transparency-preserving `WebP` (max width 2400 px).
 - **Alt text:** Always provide concise Arabic and English alt text when uploading images, then select the asset in Projects, Services, Gallery, or Site Settings.
 

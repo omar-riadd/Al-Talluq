@@ -11,7 +11,7 @@ Main features:
 - **Bilingual public site (`/ar`, `/en`):** Arabic RTL default at `/ar`, English LTR at `/en`, automatic root redirect (`/` -> `/ar`), logical CSS properties, and `hreflang` (`ar-OM`, `en-OM`, `x-default`) metadata.
 - **Filterable project portfolio:** Public catalog of published contracts with Arabic text normalization, service/governorate/client/year/status filters, URL query-param sync, card and table views, and an accessible `<dialog>` quick view. Contract values stay hidden unless explicitly enabled per project and globally by an admin.
 - **Four switchable themes (`design-1`–`design-4`):** Tokenized CSS variable themes (`src/styles/themes.css`) switchable at runtime from `/admin/settings` with WCAG 2.1 AA contrast compliance across all four palettes.
-- **Public inquiry and career CV intake (`POST /api/inquiries`):** Three-tab contact form (Quote, Vendor Registration, Careers) with Cloudflare Turnstile verification, atomic PostgreSQL sliding-window rate limiting (5 requests / 15 minutes per salted IP hash), incremental streaming request size caps, explicit Oman PDPL consent capture, private PDF-only CV uploads (`<= 4 MB`, `%PDF-` magic-byte verified), and PII-free Resend staff email alerts.
+- **Public inquiry and career CV intake (`POST /api/inquiries`):** Three-tab contact form (Quote, Vendor Registration, Careers) with Cloudflare Turnstile verification, atomic PostgreSQL sliding-window rate limiting (5 requests / 15 minutes per salted IP hash; one IPv6 /64 counts as one visitor), incremental streaming request size caps, explicit Oman PDPL consent capture, private PDF-only CV uploads (`<= 4 MB`, `%PDF-` magic-byte verified), and PII-free Resend staff email alerts.
 - **Private admin portal (`/admin`):** Unprefixed internal app with Arabic/English UI toggle, Better Auth email/password sessions (no public sign-up), mandatory TOTP 2FA with encrypted backup codes for admins, forced first-login temporary password changes, `admin` vs `editor` RBAC enforced server-side on every query/action/route, and immediate session revocation on deactivation or privilege downgrade.
 - **CMS, media pipeline, and PDPL tools:** Full bilingual CRUD for services, projects, awards, clients, gallery, content blocks, timeline, org chart, fleet, news (with post-cache future-date gating), and site settings; Strict Publish Translation Guard; `sharp` image conversion (WebP/AVIF, no SVG uploads) and isolated public/private Cloudflare R2 buckets; CSV inquiry export with formula neutralization; R2-first Oman PDPL inquiry erasure; 12-month archived CV purge; audit logs; and a last-active-admin transaction lock.
 - **Security headers, SEO, and pre-launch release gate:** Strict CSP (no `unsafe-eval` in production), HSTS (`max-age=63072000`), automatic `noindex` on staging/preview deployments, dynamic `site_settings`-driven JSON-LD, `/api/health`, `/sitemap.xml`, `/robots.txt`, and a read-only release gate (`pnpm test:release-gate`).
@@ -26,7 +26,7 @@ Main features:
 - **Runtime & language:** Node.js 24 LTS (`>=24.0.0`), TypeScript 5.9 (strict mode), `pnpm` 10.34.6
 - **Framework & UI:** Next.js 16 (`16.5.x`, App Router), React 19, Tailwind CSS v4, `shadcn/ui` (Radix UI + Lucide icons)
 - **i18n & forms:** `next-intl` 4, React Hook Form 7, Zod 4 (`jitless: true` on client schemas)
-- **Database & auth:** PostgreSQL 17+ (Neon EU in production), Drizzle ORM + Drizzle Kit, Better Auth (with `twoFactor` plugin and DB rate limits)
+- **Database & auth:** PostgreSQL 17+ (local on the client's Windows PC in production), Drizzle ORM + Drizzle Kit, Better Auth (with `twoFactor` plugin and DB rate limits)
 - **Storage, media & email:** Cloudflare R2 (EU, `@aws-sdk/client-s3`), `sharp`, Resend, Cloudflare Turnstile
 - **Testing & quality:** Vitest 5, Playwright (`@playwright/test`), ESLint 9, Prettier 3, GitHub Actions
 
@@ -81,8 +81,8 @@ Copy `.env.example` to `.env.local` for local development. Never commit `.env` o
 |---|---|---|---|
 | `DATABASE_URL` | Pooled PostgreSQL connection string for app runtime | Yes | `postgresql://user:pass@127.0.0.1:5432/altalluq_dev` |
 | `DATABASE_URL_DIRECT` | Direct (non-pooled) PostgreSQL URL for `drizzle-kit migrate` and seed scripts | Prod (falls back to `DATABASE_URL` locally) | `postgresql://user:pass@127.0.0.1:5432/altalluq_dev` |
-| `SITE_URL` | Canonical public site origin for SEO metadata, sitemap, robots, and JSON-LD (never read from `Host`; must be `https://` on Vercel prod) | Prod (defaults to `http://127.0.0.1:3000` in dev) | `https://example.om` |
-| `ALLOW_INDEXING` | Set to `"false"` to force `noindex` across metadata, `robots.txt`, and `X-Robots-Tag` (automatic on `VERCEL_ENV=preview` or `APP_ENV=staging`) | Optional | `false` |
+| `SITE_URL` | Canonical public site origin for SEO metadata, sitemap, robots, and JSON-LD (never read from `Host`; must be `https://` in production) | Prod (defaults to `http://127.0.0.1:3000` in dev) | `https://example.om` |
+| `ALLOW_INDEXING` | Set to `"false"` to force `noindex` across metadata, `robots.txt`, and `X-Robots-Tag` (automatic when `APP_ENV` is `staging`, `preview` or `development`) | Optional | `false` |
 | `BETTER_AUTH_SECRET` | Secret key (`>= 32` chars) for Better Auth sessions, encrypted 2FA codes, and signed presign tickets (`openssl rand -base64 32`) | Yes | `replace-with-32-byte-random-secret` |
 | `BETTER_AUTH_URL` | Base origin for Better Auth callbacks, CSRF origin checks, and admin links in Resend alerts | Yes | `http://localhost:3000` |
 | `R2_ACCOUNT_ID` | Cloudflare account ID for EU R2 (`<id>.eu.r2.cloudflarestorage.com`) | Prod (dev falls back to `.local-storage/` if any `R2_*` var is unset) | `replace-with-cloudflare-account-id` |
@@ -97,7 +97,7 @@ Copy `.env.example` to `.env.local` for local development. Never commit `.env` o
 | `TURNSTILE_SITE_KEY` | Cloudflare Turnstile public site key (dev/CI default uses Cloudflare's always-pass test key from `.env.example`; refused in prod) | Prod | `replace-with-turnstile-site-key` |
 | `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile server secret key (dev/CI default uses Cloudflare's always-pass test secret; refused in prod) | Prod | `replace-with-turnstile-secret-key` |
 | `IP_HASH_SALT` | Secret salt (`>= 16` chars, `openssl rand -hex 32`) for HMAC-SHA256 rate-limit IP hashing | Prod (dev has fallback) | `replace-with-random-hex-salt` |
-| `TRUSTED_CLIENT_IP_HEADER` | Hosting-edge client IP header (`x-vercel-forwarded-for` or `cf-connecting-ip` only; spoofable headers are rejected) | Optional (defaults to `x-vercel-forwarded-for`) | `x-vercel-forwarded-for` |
+| `TRUSTED_CLIENT_IP_HEADER` | Client IP header set by Cloudflare. Only `cf-connecting-ip` is accepted; any other value is refused | Optional (defaults to `cf-connecting-ip`) | `cf-connecting-ip` |
 
 ### Script and Test Variables
 
@@ -146,7 +146,7 @@ Key public routes: `/ar`, `/en`, `/[locale]/about`, `/[locale]/services`, `/[loc
 
 ```text
 .
-├── drizzle/            # Versioned SQL migrations (0000..0003) and snapshots
+├── drizzle/            # Versioned SQL migrations (0000..0005) and snapshots
 ├── messages/           # next-intl UI message bundles (ar.json, en.json)
 ├── public/             # Static public assets (placeholder SVGs only)
 ├── src/
@@ -164,7 +164,8 @@ Key public routes: `/ar`, `/en`, `/[locale]/about`, `/[locale]/services`, `/[loc
     ├── unit/           # Vitest unit tests (formatters, i18n, themes, CSV, SEO/headers, inquiry security)
     ├── integration/    # Vitest + PostgreSQL integration tests (DAL, auth/RBAC, CMS, media, inquiries, release gate)
     ├── e2e/            # Playwright desktop & mobile E2E suites (RTL/LTR, admin 2FA/RBAC, CSP, WCAG AA contrast)
-    └── release-gate/   # Strictly read-only pre-launch Playwright release check
+    ├── release-gate/   # Strictly read-only pre-launch Playwright release check
+    └── windows/        # Checks for the PowerShell host scripts (Windows PowerShell 5.1)
 ```
 
 How the parts fit together: `src/proxy.ts` routes public requests to `/ar` or `/en` while leaving `/admin` and `/api` unprefixed. Public pages read cached published-only DTOs from `src/lib/queries/public.ts`; admin pages and Server Actions enforce `requireAuth()` and RBAC directly inside `src/lib/admin/*`, write to PostgreSQL via Drizzle (`src/db/`), and invalidate public cache tags on mutation.
@@ -182,7 +183,7 @@ pnpm format:check
 # Database migrations for test DB
 DATABASE_URL_DIRECT="postgresql://user:pass@127.0.0.1:5432/altalluq_test" pnpm db:migrate
 
-# Unit & integration tests (Vitest, 18 files / 107 tests)
+# Unit & integration tests (Vitest)
 DATABASE_URL="postgresql://user:pass@127.0.0.1:5432/altalluq_test" \
 BETTER_AUTH_SECRET="test-secret-key-for-local-ci-verification-32chars" \
 BETTER_AUTH_URL="http://127.0.0.1:3000" \
@@ -199,6 +200,12 @@ IP_HASH_SALT="ci-only-ip-hash-salt-0123456789abcdef" \
 TURNSTILE_SITE_KEY="1x00000000000000000000AA" \
 TURNSTILE_SECRET_KEY="1x0000000000000000000000000000000AA" \
 bash -c 'pnpm build && pnpm test:e2e'
+```
+
+Windows host scripts (no administrator rights, database, or network needed):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\windows\host-scripts.test.ps1
 ```
 
 ### Pre-Launch Release Gate (Read-Only)
