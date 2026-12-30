@@ -1,0 +1,640 @@
+// The web server: the public site, the contact form and the admin panel. No packages needed.
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { appendFileSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import http from "node:http";
+import { extname, join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { build } from "../build.mjs";
+import { services } from "../content/company.mjs";
+import { clients, projects as contentProjects, regions } from "../content/projects.mjs";
+import { allow, audit, publishedProjects, transaction } from "./db.mjs";
+import * as views from "./views.mjs";
+import {
+  checkPassword,
+  csvCell,
+  DUMMY_HASH,
+  hashPassword,
+  hashToken,
+  matchTotp,
+  MIN_PASSWORD,
+  newToken,
+  newTotpSecret,
+  sameText,
+  seal,
+  unseal,
+  visitorKey,
+} from "./security.mjs";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const MINUTE = 60_000;
+const SESSION_MS = 8 * 60 * MINUTE;
+const MAX_BODY = 32 * 1024;
+const COOKIE = "__Host-session";
+const TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".webp": "image/webp",
+  ".png": "image/png",
+  ".woff2": "font/woff2",
+  ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
+};
+
+const CSP =
+  "default-src 'none'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; " +
+  "connect-src 'self'; form-action 'self' https://wa.me; base-uri 'none'; frame-ancestors 'none'";
+
+/** An answer that stops normal handling: wrong input, no permission, not found. */
+class Stop extends Error {
+  constructor(status, message, headers = {}) {
+    super(message);
+    this.status = status;
+    this.headers = headers;
+  }
+}
+
+const go = (location) => new Stop(303, "", { location });
+
+const extras = Object.fromEntries(
+  contentProjects.map((p) => {
+    const { cover, homePhoto, steps, sign, lead, stage, facts, diaryNote } = p;
+    return [p.id, { cover, homePhoto, steps, sign, lead, stage, facts, diaryNote }];
+  }),
+);
+
+/**
+ * @param options.db          open database (see db.mjs)
+ * @param options.dataDir     folder for the built pages and the erasure list
+ * @param options.secretKey   32 bytes that encrypt the 2FA secrets
+ * @param options.origin      public address, e.g. https://example.com
+ * @param options.proxyHeader header with the visitor's address, set by a trusted proxy (optional)
+ */
+export function createApp({ db, dataDir, secretKey, origin, proxyHeader = null, now = Date.now, log = console.error }) {
+  const q = (sql) => db.prepare(sql);
+  const sites = join(dataDir, "site");
+  const erasedFile = join(dataDir, "erased.txt");
+  let siteDir = null;
+
+  // -------------------------------------------------------------- publishing
+
+  /** Builds into a new folder and switches to it only when everything worked. */
+  function publish(buildSite = build) {
+    const next = join(sites, `${now()}-${randomBytes(3).toString("hex")}`);
+    mkdirSync(next, { recursive: true });
+    try {
+      buildSite({ out: next, projects: publishedProjects(db, extras), enquiries: "server", copyAssets: false });
+    } catch (error) {
+      rmSync(next, { recursive: true, force: true });
+      throw error;
+    }
+    const previous = siteDir;
+    siteDir = next;
+    for (const name of readdirSync(sites)) {
+      const dir = join(sites, name);
+      if (dir !== siteDir && dir !== previous) rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  // -------------------------------------------------------------- requests
+
+  const visitor = (req) =>
+    visitorKey(proxyHeader ? req.headers[proxyHeader] : req.socket.remoteAddress);
+
+  /** Browsers always say where a form was sent from. Anything else is another site or a script. */
+  function requireSameOrigin(req) {
+    const site = req.headers["sec-fetch-site"];
+    if ((site && site !== "same-origin") || req.headers.origin !== origin) {
+      throw new Stop(403, "This form was sent from another website.");
+    }
+  }
+
+  async function readForm(req) {
+    if (!/^application\/x-www-form-urlencoded\b/i.test(req.headers["content-type"] ?? "")) {
+      throw new Stop(415, "Unsupported form type.");
+    }
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of req) {
+      size += chunk.length;
+      if (size > MAX_BODY) throw new Stop(413, "The form is too large.", { connection: "close" });
+      chunks.push(chunk);
+    }
+    const form = {};
+    for (const [key, value] of new URLSearchParams(Buffer.concat(chunks).toString("utf8"))) {
+      form[key] = value.replaceAll("\0", "").replaceAll("\r\n", "\n").trim();
+    }
+    return new Proxy(form, { get: (target, key) => (Object.hasOwn(target, key) ? target[key] : "") });
+  }
+
+  // -------------------------------------------------------------- sessions
+
+  const cookies = (req) =>
+    Object.fromEntries(
+      (req.headers.cookie ?? "").split(";").map((part) => {
+        const at = part.indexOf("=");
+        return [part.slice(0, at).trim(), part.slice(at + 1).trim()];
+      }),
+    );
+
+  function startSession(userId, stage) {
+    const token = newToken();
+    q("DELETE FROM sessions WHERE expires_at <= ?").run(now());
+    q("INSERT INTO sessions (token_hash, user_id, stage, csrf, expires_at) VALUES (?, ?, ?, ?, ?)").run(
+      hashToken(token),
+      userId,
+      stage,
+      newToken(),
+      now() + (stage === "full" ? SESSION_MS : 10 * MINUTE),
+    );
+    return `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict`;
+  }
+
+  function currentSession(req) {
+    const token = cookies(req)[COOKIE];
+    if (!token) return null;
+    return (
+      q(
+        `SELECT s.*, u.email, u.name, u.role, u.must_change, u.totp_secret, u.totp_last_step
+         FROM sessions s JOIN users u ON u.id = s.user_id
+         WHERE s.token_hash = ? AND s.expires_at > ? AND u.active = 1`,
+      ).get(hashToken(token), now()) ?? null
+    );
+  }
+
+  /** What is still missing before the panel opens. The order matters: prove 2FA before anything. */
+  function nextStage(user, passedCode) {
+    if (user.totp_secret && !passedCode) return "totp";
+    if (user.must_change) return "password";
+    return user.totp_secret ? "full" : "enrol";
+  }
+
+  const STAGE_PAGE = { totp: "/admin/code", password: "/admin/password", enrol: "/admin/enrol", full: "/admin" };
+
+  /** A new token at every step, so a token seen earlier is useless later. */
+  function advance(session, passedCode) {
+    const user = q("SELECT * FROM users WHERE id = ?").get(session.user_id);
+    const stage = nextStage(user, passedCode);
+    q("DELETE FROM sessions WHERE token_hash = ?").run(session.token_hash);
+    if (stage === "full") audit(db, user.id, "signed in", null, now());
+    return new Stop(303, "", { location: STAGE_PAGE[stage], "set-cookie": startSession(user.id, stage) });
+  }
+
+  function requireStage(req, stage) {
+    const session = currentSession(req);
+    if (!session) throw go("/admin/login");
+    if (session.stage !== stage) throw go(STAGE_PAGE[session.stage]);
+    return session;
+  }
+
+  function requireRole(session, role) {
+    if (role === "admin" && session.role !== "admin") {
+      throw new Stop(403, "Only an administrator can do this.");
+    }
+  }
+
+  function requireToken(session, form) {
+    if (!sameText(form.csrf, session.csrf)) throw new Stop(403, "The form expired. Go back and try again.");
+  }
+
+  // -------------------------------------------------------------- public form
+
+  function receiveInquiry(form, req) {
+    const lang = form.lang === "en" ? 1 : 0;
+    const digits = (text) => text.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (d) => d.charCodeAt(0) & 15);
+    const phone = digits(form.phone);
+    const problems = [];
+    if (form.name.length < 2 || form.name.length > 120) problems.push(["اكتب اسمك.", "Write your name."]);
+    if (form.text.length < 10 || form.text.length > 4000) problems.push(["اكتب تفاصيل الطلب (10 أحرف على الأقل).", "Describe your request (at least 10 characters)."]);
+    if (!phone && !form.email) problems.push(["اكتب رقم هاتف أو بريداً إلكترونياً لنرد عليك.", "Add a phone number or an email so we can reply."]);
+    if (phone && !/^\+?[\d\s()-]{7,40}$/.test(phone)) problems.push(["رقم الهاتف غير صحيح.", "The phone number is not valid."]);
+    if (form.email && !/^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(form.email)) problems.push(["البريد الإلكتروني غير صحيح.", "The email address is not valid."]);
+    if (form.company.length > 160 || form.service.length > 160) problems.push(["أحد الحقول طويل جداً.", "One of the fields is too long."]);
+    if (form.consent !== "yes") problems.push(["نحتاج موافقتك على حفظ بياناتك للرد عليك.", "We need your agreement to store your details."]);
+    if (problems.length) return { status: 400, body: views.formResult(lang, problems) };
+
+    if (!allow(db, `inquiry:${visitor(req)}`, 5, 15 * MINUTE, now())) {
+      throw new Stop(429, "Too many messages. Please try again in 15 minutes.", { "retry-after": "900" });
+    }
+    q(
+      `INSERT INTO inquiries (id, created_at, lang, name, company, phone, email, service, message, consent_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(randomUUID(), now(), ["ar", "en"][lang], form.name, form.company || null, phone || null, form.email || null, form.service || null, form.text, now());
+    return { status: 201, body: views.formResult(lang, []) };
+  }
+
+  // -------------------------------------------------------------- signing in
+
+  async function login(form, req) {
+    const who = visitor(req);
+    if (!allow(db, `login:${who}`, 10, 15 * MINUTE, now())) {
+      throw new Stop(429, "Too many attempts. Try again in 15 minutes.", { "retry-after": "900" });
+    }
+    const user = q("SELECT * FROM users WHERE email = ? AND active = 1").get(form.email);
+    const correct = await checkPassword(form.password.slice(0, 200), user?.password ?? DUMMY_HASH);
+    const locked = user && user.locked_until > now();
+    if (!user || !correct || locked) {
+      if (user && !locked) {
+        // Ten wrong passwords from anywhere lock the account for a while
+        q(
+          `UPDATE users SET failed = CASE WHEN failed >= 9 THEN 0 ELSE failed + 1 END,
+             locked_until = CASE WHEN failed >= 9 THEN ? ELSE locked_until END WHERE id = ?`,
+        ).run(now() + 15 * MINUTE, user.id);
+        audit(db, user.id, "wrong password", null, now());
+      }
+      return { status: 401, body: views.login(true) };
+    }
+    q("UPDATE users SET failed = 0 WHERE id = ?").run(user.id);
+    const stage = nextStage(user, false);
+    if (stage === "full") throw new Error("unreachable: 2FA is always required");
+    throw new Stop(303, "", { location: STAGE_PAGE[stage], "set-cookie": startSession(user.id, stage) });
+  }
+
+  function checkCode(session, secret, code) {
+    if (!allow(db, `code:${session.user_id}`, 5, 15 * MINUTE, now())) {
+      q("DELETE FROM sessions WHERE token_hash = ?").run(session.token_hash);
+      throw new Stop(429, "Too many wrong codes. Try again in 15 minutes.", { "retry-after": "900" });
+    }
+    const step = matchTotp(secret, code.replace(/\s/g, ""), session.totp_last_step, now());
+    if (step === null) return false;
+    q("DELETE FROM limits WHERE key = ?").run(`code:${session.user_id}`);
+    q("UPDATE users SET totp_last_step = ? WHERE id = ?").run(step, session.user_id);
+    return true;
+  }
+
+  // -------------------------------------------------------------- projects
+
+  function readProject(form) {
+    const p = {
+      status: form.status,
+      client: form.client,
+      service: form.service,
+      region: form.region || null,
+      year: form.year ? Number(form.year) : null,
+      title_ar: form.title_ar,
+      title_en: form.title_en,
+      place_ar: form.place_ar || null,
+      place_en: form.place_en || null,
+      scope_ar: form.scope_ar || null,
+      scope_en: form.scope_en || null,
+      published: form.published === "yes" ? 1 : 0,
+    };
+    const problems = [];
+    if (!["ongoing", "completed"].includes(p.status)) problems.push("Status is missing.");
+    if (!Object.hasOwn(clients, p.client)) problems.push("Choose a client from the list.");
+    if (!services.some((s) => s.id === p.service)) problems.push("Choose a field from the list.");
+    if (p.region !== null && !Object.hasOwn(regions, p.region)) problems.push("Choose a governorate from the list.");
+    if (p.year !== null && !(Number.isInteger(p.year) && p.year >= 1990 && p.year <= 2100)) problems.push("The year must be between 1990 and 2100.");
+    for (const key of ["title_ar", "title_en"]) if (p[key].length < 3 || p[key].length > 300) problems.push("Write the title in Arabic and in English.");
+    if (!p.place_ar !== !p.place_en) problems.push("Write the place in both languages, or in neither.");
+    if (!p.scope_ar !== !p.scope_en) problems.push("Write the scope in both languages, or in neither.");
+    for (const key of ["place_ar", "place_en", "scope_ar", "scope_en"]) if ((p[key]?.length ?? 0) > 500) problems.push("One of the texts is too long.");
+    return { p, problems: [...new Set(problems)] };
+  }
+
+  /** Saves, then rebuilds the public pages. If the build fails, the change is undone as well. */
+  function saveProject(session, id, form) {
+    const { p, problems } = readProject(form);
+    const isNew = id === null;
+    const newId = isNew ? form.id : id;
+    if (isNew && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(newId)) problems.push("The web address may only have small letters, digits and dashes.");
+    if (isNew && q("SELECT 1 FROM projects WHERE id = ?").get(newId)) problems.push("This web address is already used by another project.");
+    if (problems.length) return { status: 400, body: views.projectForm(session, { ...p, id: newId, version: form.version }, isNew, problems) };
+
+    transaction(db, () => {
+      if (isNew) {
+        const { next } = q("SELECT coalesce(max(position), 0) + 1 AS next FROM projects").get();
+        q(
+          `INSERT INTO projects (id, position, ${Object.keys(p).join(", ")}) VALUES (:id, :position, ${Object.keys(p).map((k) => `:${k}`).join(", ")})`,
+        ).run({ ...p, id: newId, position: next });
+      } else {
+        const result = q(
+          `UPDATE projects SET ${Object.keys(p).map((k) => `${k} = :${k}`).join(", ")}, version = version + 1 WHERE id = :id AND version = :version`,
+        ).run({ ...p, id: newId, version: Number(form.version) || 0 });
+        if (result.changes === 0) {
+          throw new Stop(q("SELECT 1 FROM projects WHERE id = ?").get(newId) ? 409 : 404, "Someone else changed this project. Open it again to see the new version.");
+        }
+      }
+      audit(db, session.user_id, isNew ? "added project" : "changed project", newId, now());
+      publish();
+    });
+    throw go("/admin/projects");
+  }
+
+  // -------------------------------------------------------------- inquiries
+
+  const inquiry = (id) => {
+    const row = q("SELECT * FROM inquiries WHERE id = ?").get(id);
+    if (!row) throw new Stop(404, "This message does not exist.");
+    return row;
+  };
+
+  /**
+   * Permanent deletion. The id (no personal data) is kept in a file next to the database, so that
+   * restoring an older backup deletes the message again. See backup.mjs.
+   */
+  function eraseInquiry(session, id) {
+    inquiry(id);
+    appendFileSync(erasedFile, `${id}\n`);
+    transaction(db, () => {
+      q("DELETE FROM inquiries WHERE id = ?").run(id);
+      audit(db, session.user_id, "erased message", id, now());
+    });
+    db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+  }
+
+  function exportCsv(session) {
+    const columns = ["created_at", "status", "name", "company", "phone", "email", "service", "message", "note"];
+    const rows = q("SELECT * FROM inquiries ORDER BY created_at DESC").all();
+    audit(db, session.user_id, "exported messages", rows.length, now());
+    const lines = rows.map((row) =>
+      columns.map((c) => csvCell(c === "created_at" ? new Date(row[c]).toISOString() : row[c])).join(","),
+    );
+    return `\uFEFF${[columns.join(","), ...lines].join("\r\n")}\r\n`; // the mark makes Excel read Arabic
+  }
+
+  // -------------------------------------------------------------- users
+
+  const lastAdmin = (id) =>
+    q("SELECT count(*) AS n FROM users WHERE role = 'admin' AND active = 1 AND id <> ?").get(id).n === 0;
+
+  async function changeUser(session, id, action) {
+    const temporary = action === "password" ? randomBytes(12).toString("base64url") : null;
+    const hash = temporary ? await hashPassword(temporary) : null;
+    transaction(db, () => {
+      const user = q("SELECT * FROM users WHERE id = ?").get(id);
+      if (!user) throw new Stop(404, "This user does not exist.");
+      if (action === "off") {
+        if (user.role === "admin" && lastAdmin(user.id)) throw new Stop(409, "This is the last administrator.");
+        q("UPDATE users SET active = 0 WHERE id = ?").run(id);
+      } else if (action === "on") q("UPDATE users SET active = 1 WHERE id = ?").run(id);
+      else if (action === "2fa") q("UPDATE users SET totp_secret = NULL, totp_last_step = 0 WHERE id = ?").run(id);
+      else if (action === "password") q("UPDATE users SET password = ?, must_change = 1, failed = 0, locked_until = 0 WHERE id = ?").run(hash, id);
+      else throw new Stop(404, "Unknown action.");
+      q("DELETE FROM sessions WHERE user_id = ?").run(id);
+      audit(db, session.user_id, { off: "blocked user", on: "unblocked user", "2fa": "reset 2FA", password: "reset password" }[action], id, now());
+    });
+    return temporary;
+  }
+
+  // -------------------------------------------------------------- admin routes
+
+  async function admin(req, url) {
+    const path = url.pathname;
+    const post = req.method === "POST";
+    if (post) requireSameOrigin(req);
+
+    if (path === "/admin/login") {
+      return post ? login(await readForm(req), req) : { status: 200, body: views.login(false) };
+    }
+    if (path === "/admin/logout" && post) {
+      const session = currentSession(req);
+      if (session) q("DELETE FROM sessions WHERE token_hash = ?").run(session.token_hash);
+      throw new Stop(303, "", { location: "/admin/login", "set-cookie": `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict` });
+    }
+
+    // The three steps between the password and the panel
+    if (path === "/admin/code") {
+      const session = requireStage(req, "totp");
+      if (!post) return { status: 200, body: views.code(session, false) };
+      const form = await readForm(req);
+      requireToken(session, form);
+      const secret = unseal(secretKey, session.totp_secret).toString();
+      if (checkCode(session, secret, form.code)) throw advance(session, true);
+      return { status: 401, body: views.code(session, true) };
+    }
+    if (path === "/admin/enrol") {
+      const session = requireStage(req, "enrol");
+      const form = post ? await readForm(req) : null;
+      if (post) requireToken(session, form);
+      // The secret travels in the page, sealed, and is saved only once a code proves it works
+      const secret = post ? unseal(secretKey, form.sealed).toString() : `${session.user_id}:${newTotpSecret()}`;
+      const [owner, key] = secret.split(":");
+      if (Number(owner) !== session.user_id) throw new Stop(403, "The form expired. Go back and try again.");
+      if (post && checkCode(session, key, form.code)) {
+        q("UPDATE users SET totp_secret = ? WHERE id = ?").run(seal(secretKey, key), session.user_id);
+        audit(db, session.user_id, "turned on 2FA", null, now());
+        throw advance(session, true);
+      }
+      return { status: post ? 401 : 200, body: views.enrol(session, key, seal(secretKey, secret), post) };
+    }
+    if (path === "/admin/password") {
+      const session = currentSession(req);
+      if (!session) throw go("/admin/login");
+      if (!["password", "full"].includes(session.stage)) throw go(STAGE_PAGE[session.stage]);
+      if (!post) return { status: 200, body: views.password(session, null) };
+      const form = await readForm(req);
+      requireToken(session, form);
+      if (!allow(db, `password:${session.user_id}`, 10, 15 * MINUTE, now())) throw new Stop(429, "Too many attempts. Try again in 15 minutes.");
+      const user = q("SELECT password FROM users WHERE id = ?").get(session.user_id);
+      let problem = null;
+      if (form.next.length < MIN_PASSWORD || form.next.length > 200) problem = `Use at least ${MIN_PASSWORD} characters.`;
+      else if (form.next !== form.again) problem = "The two new passwords are different.";
+      else if (form.next === form.current) problem = "Choose a password you have not used here.";
+      else if (!(await checkPassword(form.current.slice(0, 200), user.password))) problem = "The current password is wrong.";
+      if (problem) return { status: 400, body: views.password(session, problem) };
+      const hash = await hashPassword(form.next);
+      transaction(db, () => {
+        q("UPDATE users SET password = ?, must_change = 0 WHERE id = ?").run(hash, session.user_id);
+        q("DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?").run(session.user_id, session.token_hash);
+        audit(db, session.user_id, "changed own password", null, now());
+      });
+      throw advance(session, true);
+    }
+
+    // Everything below needs a finished sign-in
+    const session = requireStage(req, "full");
+    const form = post ? await readForm(req) : null;
+    if (post) requireToken(session, form);
+    const parts = path.split("/").slice(2);
+
+    if (path === "/admin" && !post) {
+      const count = (sql) => q(sql).get().n;
+      return {
+        status: 200,
+        body: views.dashboard(session, {
+          fresh: count("SELECT count(*) AS n FROM inquiries WHERE status = 'new'"),
+          open: count("SELECT count(*) AS n FROM inquiries WHERE status = 'open'"),
+          shown: count("SELECT count(*) AS n FROM projects WHERE published = 1"),
+          hidden: count("SELECT count(*) AS n FROM projects WHERE published = 0"),
+        }),
+      };
+    }
+
+    if (parts[0] === "projects") {
+      if (parts.length === 1 && !post) return { status: 200, body: views.projectList(session, q("SELECT * FROM projects ORDER BY position, id").all()) };
+      if (parts[1] === "new" && parts.length === 2) {
+        if (post) return saveProject(session, null, form);
+        return { status: 200, body: views.projectForm(session, { status: "completed", id: "" }, true, []) };
+      }
+      if (parts.length === 2) {
+        const row = q("SELECT * FROM projects WHERE id = ?").get(parts[1]);
+        if (!row) throw new Stop(404, "This project does not exist.");
+        return post ? saveProject(session, row.id, form) : { status: 200, body: views.projectForm(session, row, false, []) };
+      }
+    }
+
+    if (parts[0] === "messages") {
+      if (parts.length === 1 && !post) {
+        const pageNumber = Math.max(1, Math.trunc(Number(url.searchParams.get("page"))) || 1);
+        const size = 50;
+        const total = q("SELECT count(*) AS n FROM inquiries").get().n;
+        const rows = q("SELECT id, created_at, name, company, service, status FROM inquiries ORDER BY created_at DESC, id LIMIT ? OFFSET ?").all(size, (pageNumber - 1) * size);
+        return { status: 200, body: views.messageList(session, rows, pageNumber, Math.ceil(total / size)) };
+      }
+      if (parts[1] === "export" && parts.length === 2 && post) {
+        requireRole(session, "admin");
+        return { status: 200, type: "text/csv; charset=utf-8", body: exportCsv(session), headers: { "content-disposition": 'attachment; filename="messages.csv"' } };
+      }
+      if (parts.length === 2) {
+        const row = inquiry(parts[1]);
+        if (!post) return { status: 200, body: views.message(session, row) };
+        if (!["new", "open", "done"].includes(form.status) || form.note.length > 4000) throw new Stop(400, "Check the status and the note.");
+        q("UPDATE inquiries SET status = ?, note = ? WHERE id = ?").run(form.status, form.note, row.id);
+        audit(db, session.user_id, `marked message ${form.status}`, row.id, now());
+        throw go("/admin/messages");
+      }
+      if (parts.length === 3 && parts[2] === "erase" && post) {
+        requireRole(session, "admin");
+        eraseInquiry(session, parts[1]);
+        throw go("/admin/messages");
+      }
+    }
+
+    if (parts[0] === "users") {
+      requireRole(session, "admin");
+      const list = (extra) => views.userList(session, q("SELECT id, email, name, role, active, totp_secret IS NOT NULL AS has_2fa FROM users ORDER BY id").all(), extra);
+      if (parts.length === 1 && !post) return { status: 200, body: list({}) };
+      if (parts.length === 1) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email) || form.email.length > 200 || form.name.length < 2 || form.name.length > 120 || !["admin", "editor"].includes(form.role)) {
+          return { status: 400, body: list({ problem: "Check the name, email and role." }) };
+        }
+        const temporary = randomBytes(12).toString("base64url");
+        const hash = await hashPassword(temporary);
+        const added = q("INSERT INTO users (email, name, role, password) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING").run(form.email, form.name, form.role, hash);
+        if (added.changes === 0) return { status: 409, body: list({ problem: "This email already has an account." }) };
+        audit(db, session.user_id, "added user", added.lastInsertRowid, now());
+        return { status: 201, body: list({ email: form.email, temporary }) };
+      }
+      if (parts.length === 3 && post && /^\d+$/.test(parts[1])) {
+        if (Number(parts[1]) === session.user_id && parts[2] === "off") throw new Stop(409, "You cannot block your own account.");
+        const temporary = await changeUser(session, Number(parts[1]), parts[2]);
+        const user = q("SELECT email FROM users WHERE id = ?").get(Number(parts[1]));
+        return { status: 200, body: list(temporary ? { email: user.email, temporary } : {}) };
+      }
+    }
+
+    if (path === "/admin/log" && !post) {
+      requireRole(session, "admin");
+      return { status: 200, body: views.log(session, q("SELECT a.*, u.name FROM audit a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 200").all()) };
+    }
+    throw new Stop(404, "This page does not exist.");
+  }
+
+  // -------------------------------------------------------------- files
+
+  /** The file for an address, or null. Never leaves the two public folders. */
+  function findFile(pathname) {
+    let path;
+    try {
+      path = decodeURIComponent(pathname);
+    } catch {
+      return null;
+    }
+    if (/[\0\\:]|\/\./.test(path)) return null;
+    const places = path.startsWith("/assets/")
+      ? [[join(root, "assets"), path.slice(8)], ...(["/assets/site.css", "/assets/site.js", "/assets/admin.css"].includes(path) ? [[join(root, "src"), path.slice(8)]] : [])]
+      : [[siteDir, path.slice(1)]];
+    for (const [base, rest] of places) {
+      let file = resolve(base, rest);
+      if (file !== resolve(base) && !file.startsWith(resolve(base) + sep)) continue;
+      if (existsSync(file) && statSync(file).isDirectory()) {
+        if (!path.endsWith("/")) return { redirect: `${pathname}/` };
+        file = join(file, "index.html");
+      }
+      if (existsSync(file) && TYPES[extname(file)]) return { file };
+    }
+    return null;
+  }
+
+  function sendFile(req, res, file, status = 200) {
+    const { size, mtimeMs } = statSync(file);
+    const type = TYPES[extname(file)];
+    const etag = `"${createHash("sha256").update(`${file}:${size}:${mtimeMs}`).digest("base64url").slice(0, 20)}"`;
+    const headers = { "content-type": type, etag, "cache-control": /woff2|webp|png/.test(extname(file)) ? "public, max-age=604800" : "no-cache" };
+    if (status === 200 && req.headers["if-none-match"] === etag) return res.writeHead(304, headers).end();
+    res.writeHead(status, { ...headers, "content-length": size });
+    if (req.method === "HEAD") return res.end();
+    createReadStream(file).on("error", () => res.destroy()).pipe(res);
+  }
+
+  // -------------------------------------------------------------- the handler
+
+  async function handle(req, res) {
+    res.setHeader("content-security-policy", CSP);
+    res.setHeader("strict-transport-security", "max-age=31536000");
+    res.setHeader("x-content-type-options", "nosniff");
+    res.setHeader("x-frame-options", "DENY");
+    res.setHeader("referrer-policy", "strict-origin-when-cross-origin");
+    res.setHeader("permissions-policy", "camera=(), microphone=(), geolocation=()");
+    res.setHeader("cross-origin-opener-policy", "same-origin");
+    try {
+      // Relative to a fixed host, so a strange Host header can never matter
+      const url = new URL(req.url.replace(/^\/{2,}/, "/"), "http://site.invalid");
+      const isAdmin = url.pathname === "/admin" || url.pathname.startsWith("/admin/");
+      if (!["GET", "HEAD", "POST"].includes(req.method)) throw new Stop(405, "Method not allowed.", { allow: "GET, HEAD, POST" });
+
+      if (url.pathname === "/health") {
+        q("SELECT 1 FROM projects LIMIT 1").get();
+        return send(res, 200, "ok", "text/plain", { "cache-control": "no-store" });
+      }
+      if (url.pathname === "/api/inquiries") {
+        if (req.method !== "POST") throw new Stop(405, "Method not allowed.", { allow: "POST" });
+        requireSameOrigin(req);
+        const { status, body } = receiveInquiry(await readForm(req), req);
+        return send(res, status, body, TYPES[".html"], { "cache-control": "no-store" });
+      }
+      if (isAdmin) {
+        res.setHeader("cache-control", "no-store");
+        res.setHeader("x-robots-tag", "noindex, nofollow");
+        const { status, body, type = TYPES[".html"], headers = {} } = await admin(req, url);
+        return send(res, status, body, type, headers);
+      }
+      if (req.method === "POST") throw new Stop(405, "Method not allowed.", { allow: "GET, HEAD" });
+      const found = findFile(url.pathname);
+      if (found?.redirect) throw new Stop(301, "", { location: found.redirect });
+      if (found) return sendFile(req, res, found.file);
+      return sendFile(req, res, join(siteDir, "404.html"), 404);
+    } catch (error) {
+      if (res.headersSent) return res.destroy();
+      if (error instanceof Stop) {
+        return send(res, error.status, error.message ? views.problem(error.message) : "", TYPES[".html"], error.headers);
+      }
+      if (error.code === "ECONNRESET") return res.destroy();
+      const id = randomBytes(4).toString("hex");
+      log(`[${id}] ${req.method} ${req.url.split("?")[0]}: ${error.stack}`);
+      return send(res, 500, views.problem(`Something went wrong on our side. Reference: ${id}`), TYPES[".html"], {});
+    }
+  }
+
+  function send(res, status, body, type, headers) {
+    const data = Buffer.from(String(body));
+    res.writeHead(status, { "content-type": type, "content-length": data.length, ...headers });
+    res.end(res.req.method === "HEAD" ? undefined : data);
+  }
+
+  publish();
+  const server = http.createServer({ requestTimeout: 15_000, headersTimeout: 10_000, maxHeaderSize: 16_384 }, handle);
+  server.keepAliveTimeout = 5_000;
+  server.maxRequestsPerSocket = 1000;
+  return { server, publish, siteDir: () => siteDir, erasedFile };
+}
+
+/** Reads the 2FA encryption key, or makes one on first start. */
+export function loadSecretKey(dataDir) {
+  const file = join(dataDir, "secret.key");
+  if (!existsSync(file)) writeFileSync(file, randomBytes(32).toString("base64"), { mode: 0o600, flag: "wx" });
+  const key = Buffer.from(readFileSync(file, "utf8"), "base64");
+  if (key.length !== 32) throw new Error(`${file} is damaged. Restore it from your backup.`);
+  return key;
+}
