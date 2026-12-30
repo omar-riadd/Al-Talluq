@@ -12,9 +12,7 @@ export const MIGRATIONS = [
      must_change INTEGER NOT NULL DEFAULT 1 CHECK (must_change IN (0, 1)),
      totp_secret TEXT,
      totp_last_step INTEGER NOT NULL DEFAULT 0,
-     active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
-     failed INTEGER NOT NULL DEFAULT 0,
-     locked_until INTEGER NOT NULL DEFAULT 0
+     active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
    ) STRICT;
    CREATE TABLE sessions (
      token_hash TEXT PRIMARY KEY,

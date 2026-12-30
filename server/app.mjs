@@ -232,19 +232,13 @@ export function createApp({ db, dataDir, secretKey, origin, proxyHeader = null, 
     }
     const user = q("SELECT * FROM users WHERE email = ? AND active = 1").get(form.email);
     const correct = await checkPassword(form.password.slice(0, 200), user?.password ?? DUMMY_HASH);
-    const locked = user && user.locked_until > now();
-    if (!user || !correct || locked) {
-      if (user && !locked) {
-        // Ten wrong passwords from anywhere lock the account for a while
-        q(
-          `UPDATE users SET failed = CASE WHEN failed >= 9 THEN 0 ELSE failed + 1 END,
-             locked_until = CASE WHEN failed >= 9 THEN ? ELSE locked_until END WHERE id = ?`,
-        ).run(now() + 15 * MINUTE, user.id);
-        audit(db, user.id, "wrong password", null, now());
-      }
+    // Also count per account, for guesses spread over many addresses. The limit is generous so a
+    // stranger cannot easily lock the owner out; the 2FA code is what really protects the account.
+    const calm = !user || allow(db, `account:${user.id}`, 50, 15 * MINUTE, now());
+    if (!user || !correct || !calm) {
+      if (user) audit(db, user.id, "wrong password", null, now());
       return { status: 401, body: views.login(true) };
     }
-    q("UPDATE users SET failed = 0 WHERE id = ?").run(user.id);
     const stage = nextStage(user, false);
     if (stage === "full") throw new Error("unreachable: 2FA is always required");
     throw new Stop(303, "", { location: STAGE_PAGE[stage], "set-cookie": startSession(user.id, stage) });
@@ -369,7 +363,7 @@ export function createApp({ db, dataDir, secretKey, origin, proxyHeader = null, 
         q("UPDATE users SET active = 0 WHERE id = ?").run(id);
       } else if (action === "on") q("UPDATE users SET active = 1 WHERE id = ?").run(id);
       else if (action === "2fa") q("UPDATE users SET totp_secret = NULL, totp_last_step = 0 WHERE id = ?").run(id);
-      else if (action === "password") q("UPDATE users SET password = ?, must_change = 1, failed = 0, locked_until = 0 WHERE id = ?").run(hash, id);
+      else if (action === "password") q("UPDATE users SET password = ?, must_change = 1 WHERE id = ?").run(hash, id);
       else throw new Stop(404, "Unknown action.");
       q("DELETE FROM sessions WHERE user_id = ?").run(id);
       audit(db, session.user_id, { off: "blocked user", on: "unblocked user", "2fa": "reset 2FA", password: "reset password" }[action], id, now());
