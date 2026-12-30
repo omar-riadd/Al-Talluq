@@ -8,15 +8,17 @@ import { allPages } from "./src/pages.mjs";
 const root = fileURLToPath(new URL("./", import.meta.url));
 
 /** Writes the finished site to `out`. The server passes its own projects and options. */
-export function build({ out = join(root, "dist"), projects, enquiries = "whatsapp" } = {}) {
+export function build({ out = join(root, "dist"), projects, enquiries = "whatsapp", copyAssets = true } = {}) {
   rmSync(out, { recursive: true, force: true });
-  mkdirSync(join(out, "assets"), { recursive: true });
-  cpSync(join(root, "assets"), join(out, "assets"), {
-    recursive: true,
-    filter: (path) => !path.endsWith("sizes.json"),
-  });
-  for (const file of ["site.css", "site.js"]) {
-    cpSync(join(root, "src", file), join(out, "assets", file));
+  mkdirSync(out, { recursive: true });
+  if (copyAssets) {
+    cpSync(join(root, "assets"), join(out, "assets"), {
+      recursive: true,
+      filter: (path) => !path.endsWith("sizes.json"),
+    });
+    for (const file of ["site.css", "site.js"]) {
+      cpSync(join(root, "src", file), join(out, "assets", file));
+    }
   }
 
   const pages = allPages(projects, { enquiries });
