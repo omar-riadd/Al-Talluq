@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { db } from "@/db";
 import {
@@ -327,11 +327,16 @@ async function fetchPublicMediaMap(
       altEn: mediaAssets.altEn,
     })
     .from(mediaAssets)
-    .where(and(eq(mediaAssets.bucketVisibility, "public"), isNotNull(mediaAssets.publicUrl)));
+    .where(
+      and(
+        inArray(mediaAssets.id, uniqueIds),
+        eq(mediaAssets.bucketVisibility, "public"),
+        isNotNull(mediaAssets.publicUrl),
+      ),
+    );
 
-  const wanted = new Set(uniqueIds);
   for (const row of rows) {
-    if (!wanted.has(row.id) || !row.publicUrl) continue;
+    if (!row.publicUrl) continue;
     map.set(row.id, {
       id: row.id,
       publicUrl: row.publicUrl,
@@ -876,11 +881,21 @@ async function queryPublicServiceBySlug(slug: string): Promise<PublicServiceDTO 
   };
 }
 
-export const getPublicServiceBySlug = withPublicCache(
+const getCachedPublicServiceBySlug = withPublicCache(
   ["public-service-by-slug"],
   [PUBLIC_CACHE_TAGS.services],
   queryPublicServiceBySlug,
 );
+
+/**
+ * Only published slugs reach the per-slug cache. Each cached slug is a file on disk, so caching
+ * made-up addresses would let a bot fill the drive of the self-hosted PC.
+ */
+export async function getPublicServiceBySlug(slug: string): Promise<PublicServiceDTO | null> {
+  const published = await getPublicServices();
+  if (!published.some((service) => service.slug === slug)) return null;
+  return getCachedPublicServiceBySlug(slug);
+}
 
 async function queryPublicClientEntities(): Promise<PublicClientEntityDTO[]> {
   if (!process.env.DATABASE_URL) return [];
@@ -1263,11 +1278,18 @@ async function queryPublicProjectBySlug(slug: string): Promise<PublicProjectDeta
   };
 }
 
-export const getPublicProjectBySlug = withPublicCache(
+const getCachedPublicProjectBySlug = withPublicCache(
   ["public-project-by-slug"],
   [PUBLIC_CACHE_TAGS.projects, PUBLIC_CACHE_TAGS.siteSettings],
   queryPublicProjectBySlug,
 );
+
+/** See `getPublicServiceBySlug`: made-up slugs must not create cache files. */
+export async function getPublicProjectBySlug(slug: string): Promise<PublicProjectDetailDTO | null> {
+  const published = await getAllPublishedProjectsCached();
+  if (!published.some((project) => project.slug === slug)) return null;
+  return getCachedPublicProjectBySlug(slug);
+}
 
 async function queryPublicAwards(): Promise<PublicAwardDTO[]> {
   if (!process.env.DATABASE_URL) return [];
@@ -1536,6 +1558,8 @@ export async function getPublicNewsPostBySlug(
   slug: string,
   now: Date = new Date(),
 ): Promise<PublicNewsPostDTO | null> {
+  const published = await getCachedPublicNewsPosts();
+  if (!published.some((item) => item.slug === slug)) return null;
   const post = await getCachedPublicNewsPostBySlug(slug);
   if (!post || !isNewsPostLive(post, now)) return null;
   return post;
