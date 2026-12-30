@@ -266,7 +266,7 @@ export default async function LocaleHomePage({
                     <div className="mt-5">
                       <Link
                         href={`/services/${service.slug}`}
-                        className="text-xs font-semibold text-ink underline-offset-4 hover:text-accent-text hover:underline"
+                        className="inline-flex min-h-6 items-center text-xs font-semibold text-ink underline-offset-4 hover:text-accent-text hover:underline"
                       >
                         {tCommon("learnMore")}
                         <span className="sr-only"> — {serviceTitle}</span>

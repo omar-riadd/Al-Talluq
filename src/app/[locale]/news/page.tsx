@@ -110,7 +110,7 @@ export default async function NewsPage({
                   <div className="mt-5">
                     <Link
                       href={`/news/${post.slug}`}
-                      className="text-xs font-semibold text-ink underline-offset-4 hover:text-accent-text hover:underline"
+                      className="inline-flex min-h-6 items-center text-xs font-semibold text-ink underline-offset-4 hover:text-accent-text hover:underline"
                     >
                       {tNews("readMore")}
                     </Link>

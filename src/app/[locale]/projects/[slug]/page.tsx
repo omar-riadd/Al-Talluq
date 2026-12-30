@@ -94,7 +94,7 @@ export default async function ProjectDetailPage({
         <div className="theme-container space-y-4">
           <Link
             href="/projects"
-            className="inline-flex text-xs font-semibold text-brand-accent underline-offset-4 hover:underline"
+            className="inline-flex min-h-6 items-center text-xs font-semibold text-brand-accent underline-offset-4 hover:underline"
           >
             {tProjects("backToProjects")}
           </Link>

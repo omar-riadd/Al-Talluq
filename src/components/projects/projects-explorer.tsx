@@ -164,7 +164,7 @@ export function ProjectsExplorer({
         className="space-y-4 border border-line bg-surface p-5"
         style={{ borderRadius: "var(--theme-radius)" }}
       >
-        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-6">
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
           <div className="md:col-span-2">
             <label htmlFor="projects-search" className="sr-only">
               {tFilters("searchPlaceholder")}
@@ -218,7 +218,7 @@ export function ProjectsExplorer({
             value={filters.client}
             onChange={(e) => updateFilter("client", e.target.value)}
             data-testid="filter-client"
-            className="min-h-11 w-full border border-line bg-field px-3 py-2 text-sm text-ink"
+            className="lg:col-span-2 min-h-11 w-full border border-line bg-field px-3 py-2 text-sm text-ink"
             style={{ borderRadius: "var(--theme-radius)" }}
           >
             <option value="">{tFilters("allClients")}</option>
@@ -229,7 +229,7 @@ export function ProjectsExplorer({
             ))}
           </select>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-3 lg:col-span-2">
             <select
               aria-label={tFilters("allYears")}
               value={filters.year}
@@ -471,7 +471,7 @@ export function ProjectsExplorer({
                   <div className="mt-auto pt-5">
                     <Link
                       href={`/projects/${project.slug}`}
-                      className="text-xs font-semibold text-ink underline-offset-4 hover:text-accent-text hover:underline"
+                      className="inline-flex min-h-6 items-center text-xs font-semibold text-ink underline-offset-4 hover:text-accent-text hover:underline"
                     >
                       {tHome("projectDetails")}
                     </Link>

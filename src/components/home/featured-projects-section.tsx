@@ -245,7 +245,7 @@ export function FeaturedProjectsSection({
                       </button>
                       <Link
                         href={`/projects/${project.slug}`}
-                        className="text-xs font-semibold text-ink underline-offset-4 hover:text-accent-text hover:underline"
+                        className="inline-flex min-h-6 items-center text-xs font-semibold text-ink underline-offset-4 hover:text-accent-text hover:underline"
                       >
                         {tHome("projectDetails")}
                       </Link>
