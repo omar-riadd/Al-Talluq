@@ -64,7 +64,7 @@ for tbl in "${ALLOWED_CMS_TABLES[@]}"; do
 done
 
 psql_query() {
-  psql "$SOURCE_DB_URL" --no-psqlrc -v ON_ERROR_STOP=1 -Atq -c "$1"
+  psql "$SOURCE_DB_URL" --no-psqlrc -v ON_ERROR_STOP=1 -Atq -c "$1" | tr -d '\r'
 }
 
 echo "==> Running pre-export allow-list and foreign-key safety checks..."
@@ -177,7 +177,8 @@ emit_copy_table() {
     echo "-- Table: public.${table_name}"
     echo "COPY public.${table_name} (${columns}) FROM stdin;"
     psql "$SOURCE_DB_URL" --no-psqlrc -v ON_ERROR_STOP=1 -q \
-      -c "COPY (${select_sql}) TO STDOUT"
+      -c "COPY (${select_sql}) TO STDOUT" |
+      tr -d '\r' # psql on Windows ends lines with CRLF; a real CR inside data is written as "\r"
     echo '\.'
     echo ""
   } >> "$TMP_SQL"
