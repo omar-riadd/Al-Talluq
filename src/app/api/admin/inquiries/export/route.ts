@@ -29,7 +29,8 @@ export async function GET(request: Request) {
 
     const dateStamp = new Date().toISOString().slice(0, 10);
 
-    return new NextResponse(csv, {
+    // Excel only reads Arabic correctly from a CSV that starts with a UTF-8 byte order mark
+    return new NextResponse(`\uFEFF${csv}`, {
       status: 200,
       headers: {
         "Content-Type": "text/csv; charset=utf-8",

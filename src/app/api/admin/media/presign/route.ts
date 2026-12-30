@@ -29,7 +29,7 @@ export async function POST(request: Request) {
       headers: request.headers,
     });
 
-    const json = (await request.json()) as unknown;
+    const json: unknown = await request.json().catch(() => null);
     const parsed = presignRequestSchema.safeParse(json);
     if (!parsed.success) {
       return NextResponse.json(
