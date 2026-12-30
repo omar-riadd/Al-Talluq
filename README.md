@@ -2,8 +2,6 @@
 
 Arabic and English website of Al-Ta'lluq Golden Trading & Contracting Est., Salalah, Oman.
 
-**Live:** https://lumidren.github.io/al-talluq/
-
 - 41 projects: 39 completed and 2 under construction, with search and filters
 - Site diaries of both current projects, made from dated photos taken on site
 - Works without JavaScript, no cookies, no trackers, no outside requests
@@ -35,7 +33,7 @@ npm test           # checks links, languages, labels and privacy
 
 ## The server version
 
-GitHub Pages can only show finished files. For a live contact form and an admin panel, run the same
+The built site is only finished files. For a live contact form and an admin panel, run the same
 website from its own server. It uses one SQLite file and, again, no packages.
 
 ```
