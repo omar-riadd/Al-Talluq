@@ -14,6 +14,7 @@ export function build({ out = join(root, "dist"), projects, enquiries = "whatsap
   if (copyAssets) {
     cpSync(join(root, "assets"), join(out, "assets"), {
       recursive: true,
+      dereference: true,
       filter: (path) => !path.endsWith("sizes.json"),
     });
     for (const file of ["site.css", "site.js"]) {
