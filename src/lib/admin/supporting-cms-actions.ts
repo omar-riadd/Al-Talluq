@@ -25,6 +25,7 @@ import {
   updateAdminTimelineMilestone,
 } from "@/lib/admin/supporting-cms-service";
 import { AuthError } from "@/lib/auth-guard";
+import { getPgErrorCode, PG_UNIQUE_VIOLATION } from "@/lib/db/pg-error";
 import type { ThemeId } from "@/lib/themes";
 import type {
   ContentBlockInput,
@@ -54,8 +55,7 @@ function mapSupportingCmsError(err: unknown): { ok: false; code: string; error: 
   ) {
     return { ok: false, code: err.code, error: err.message };
   }
-  const pgCode = (err as { code?: string })?.code;
-  if (pgCode === "23505") {
+  if (getPgErrorCode(err) === PG_UNIQUE_VIOLATION) {
     return {
       ok: false,
       code: "DUPLICATE_KEY",

@@ -22,6 +22,7 @@ import {
 } from "@/lib/admin/cms-service";
 import { MediaNotFoundError, MediaStateError } from "@/lib/admin/media-service";
 import { AuthError } from "@/lib/auth-guard";
+import { getPgErrorCode, PG_UNIQUE_VIOLATION } from "@/lib/db/pg-error";
 import type {
   AwardInput,
   ClientEntityInput,
@@ -51,8 +52,7 @@ function mapCmsError(err: unknown): { ok: false; code: string; error: string } {
   ) {
     return { ok: false, code: err.code, error: err.message };
   }
-  const pgCode = (err as { code?: string })?.code;
-  if (pgCode === "23505") {
+  if (getPgErrorCode(err) === PG_UNIQUE_VIOLATION) {
     return { ok: false, code: "DUPLICATE_SLUG", error: "A record with this slug already exists." };
   }
   return { ok: false, code: "INTERNAL_ERROR", error: "Operation failed." };

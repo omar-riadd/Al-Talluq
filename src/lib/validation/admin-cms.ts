@@ -23,14 +23,21 @@ const optionalUuidSchema = z
     message: "Must be a valid UUID.",
   });
 
+function isRealIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  // `2026-02-31` parses as 3 March, so compare back
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value);
+}
+
 const optionalDateSchema = z
   .string()
   .trim()
   .optional()
   .nullable()
   .transform((v) => (v && v.length > 0 ? v : null))
-  .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), {
-    message: "Date must be formatted as YYYY-MM-DD.",
+  .refine((v) => v === null || isRealIsoDate(v), {
+    message: "Date must be a real date formatted as YYYY-MM-DD.",
   });
 
 const optionalOmrSchema = z
