@@ -351,6 +351,31 @@ async function fetchPublicMediaMap(
   return map;
 }
 
+const PUBLIC_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/**
+ * Gate in front of the per-slug caches. Every cached slug is a file on disk, so caching made-up
+ * addresses would let a bot fill the drive of the self-hosted PC. The cached list answers normal
+ * visits; anything else is checked in the database, so a row that was just added is found at once.
+ */
+async function isPublishedSlug(
+  slug: string,
+  table: typeof projects | typeof services | typeof newsPosts,
+  listPublished: () => Promise<Array<{ slug: string }>>,
+): Promise<boolean> {
+  if (!process.env.DATABASE_URL || slug.length > 120 || !PUBLIC_SLUG_PATTERN.test(slug)) {
+    return false;
+  }
+  if ((await listPublished()).some((item) => item.slug === slug)) return true;
+
+  const [row] = await db
+    .select({ id: table.id })
+    .from(table)
+    .where(and(eq(table.slug, slug), eq(table.publicationStatus, "published")))
+    .limit(1);
+  return Boolean(row);
+}
+
 function normalizeNumeralStyle(value: string): NumeralStyle {
   return value === "arabic_indic" ? "arabic_indic" : "western";
 }
@@ -887,14 +912,9 @@ const getCachedPublicServiceBySlug = withPublicCache(
   queryPublicServiceBySlug,
 );
 
-/**
- * Only published slugs reach the per-slug cache. Each cached slug is a file on disk, so caching
- * made-up addresses would let a bot fill the drive of the self-hosted PC.
- */
 export async function getPublicServiceBySlug(slug: string): Promise<PublicServiceDTO | null> {
-  const published = await getPublicServices();
-  if (!published.some((service) => service.slug === slug)) return null;
-  return getCachedPublicServiceBySlug(slug);
+  const known = await isPublishedSlug(slug, services, getPublicServices);
+  return known ? getCachedPublicServiceBySlug(slug) : null;
 }
 
 async function queryPublicClientEntities(): Promise<PublicClientEntityDTO[]> {
@@ -1284,11 +1304,9 @@ const getCachedPublicProjectBySlug = withPublicCache(
   queryPublicProjectBySlug,
 );
 
-/** See `getPublicServiceBySlug`: made-up slugs must not create cache files. */
 export async function getPublicProjectBySlug(slug: string): Promise<PublicProjectDetailDTO | null> {
-  const published = await getAllPublishedProjectsCached();
-  if (!published.some((project) => project.slug === slug)) return null;
-  return getCachedPublicProjectBySlug(slug);
+  const known = await isPublishedSlug(slug, projects, getAllPublishedProjectsCached);
+  return known ? getCachedPublicProjectBySlug(slug) : null;
 }
 
 async function queryPublicAwards(): Promise<PublicAwardDTO[]> {
@@ -1558,8 +1576,7 @@ export async function getPublicNewsPostBySlug(
   slug: string,
   now: Date = new Date(),
 ): Promise<PublicNewsPostDTO | null> {
-  const published = await getCachedPublicNewsPosts();
-  if (!published.some((item) => item.slug === slug)) return null;
+  if (!(await isPublishedSlug(slug, newsPosts, getCachedPublicNewsPosts))) return null;
   const post = await getCachedPublicNewsPostBySlug(slug);
   if (!post || !isNewsPostLive(post, now)) return null;
   return post;

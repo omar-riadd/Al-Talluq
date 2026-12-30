@@ -12,7 +12,7 @@ function createPool(): Pool {
     max: process.env.NODE_ENV === "production" ? 10 : 5,
     // Give up on a frozen database instead of leaving visitors on an endless spinner
     connectionTimeoutMillis: 5_000,
-    query_timeout: 15_000,
+    query_timeout: 8_000,
     keepAlive: true,
   });
   // Without a listener, losing an idle connection (e.g. PostgreSQL restarting) is an uncaught exception
