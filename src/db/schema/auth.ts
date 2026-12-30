@@ -74,7 +74,9 @@ export const twoFactor = pgTable("two_factor", {
 
 export const rateLimit = pgTable("rate_limit", {
   id: text("id").primaryKey(),
-  key: text("key").notNull(),
+  // UNIQUE is required: without it a burst of parallel first requests inserts one row each
+  // and every one of them passes the limit.
+  key: text("key").notNull().unique(),
   count: integer("count").notNull(),
   lastRequest: bigint("last_request", { mode: "number" }).notNull(),
 });
