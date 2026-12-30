@@ -76,7 +76,7 @@ function home(page) {
   const featured = featuredIds.map((id) => completed.find((p) => p.id === id));
   const stats = [
     [completed.length, ["مشروعاً منتهياً", "completed projects"]],
-    [ongoing.length, ["مشروعان قيد التنفيذ الآن", "projects under construction now"]],
+    [ongoing.length, ["قيد التنفيذ الآن", "under construction now"]],
     [usedClients.length, ["جهة حكومية", "government clients"]],
     [usedRegions.length, ["محافظات في السلطنة", "governorates in Oman"]],
   ];
@@ -104,7 +104,7 @@ ${stats.map(([n, label]) => html`<div><dt>${t(label)}</dt><dd>${n}</dd></div>`)}
   <h2>${t(["نبني الآن", "Being built right now"])}</h2>
   ${ongoing.map(
     (p) => html`<article class="now">
-    <a class="now-photo" href="${link(`projects/${p.id}`)}" tabindex="-1" aria-hidden="true">${photo(page, p.cover, "", { sizes: "(min-width: 900px) 640px, 100vw" })}</a>
+    <a class="now-photo" href="${link(`projects/${p.id}`)}" tabindex="-1" aria-hidden="true">${photo(page, p.homePhoto ?? p.cover, "", { sizes: "(min-width: 900px) 640px, 100vw" })}</a>
     <div>
       <p class="card-client">${t(clients[p.client])}</p>
       <h3><a href="${link(`projects/${p.id}`)}">${t(p.title)}</a></h3>
@@ -247,7 +247,7 @@ function projectPage(page, p) {
   <div><h2>${t(["أين وصل العمل", "Where the work is now"])}</h2><p>${t(p.stage)}</p>${facts(page, p)}</div>
   ${photoButton(page, p.sign ?? p.cover, p.sign ? t(["لوحة المشروع في الموقع", "The project board on site"]) : t(p.title), "(min-width: 900px) 480px, 100vw")}
 </div></section>
-<section class="block tinted"><div class="wrap"><h2>${t(["يوميات الموقع", "Site diary"])}</h2>
+<section class="block tinted"><div class="wrap"><h2>${t(["يوميات الموقع", "Site diary"])}</h2>${p.diaryNote ? html`<p class="diary-note">${t(p.diaryNote)}</p>` : ""}
 <ol class="diary">${p.steps.map((step) => html`<li>
   <div class="diary-head">${step.date ? html`<time datetime="${step.date}">${formatDate(lang, step.date)}</time>` : ""}<h3>${t(step.title)}</h3></div>
   <div class="diary-photos">${step.photos.map((name, i) => photoButton(page, name, `${t(step.title)}${step.photos.length > 1 ? ` (${i + 1})` : ""}`, "(min-width: 900px) 420px, 90vw"))}</div>

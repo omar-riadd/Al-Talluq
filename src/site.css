@@ -201,6 +201,9 @@ input, select, textarea { width: 100%; min-height: 46px; padding: 0.6rem 0.8rem;
 .diary time { color: var(--gold-text); font-weight: 700; }
 .diary-photos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
 .diary-photos img { height: 100%; max-height: 32rem; object-fit: cover; }
+.diary-photos .zoom:only-child { grid-column: 1 / -1; }
+.diary-photos .zoom:only-child img { aspect-ratio: 16 / 9; object-position: 50% 70%; }
+.diary-note { margin-block: -0.9rem 1.5rem; color: var(--muted); }
 .wall { columns: 4 13rem; column-gap: 0.9rem; }
 .wall .zoom { break-inside: avoid; margin-block-end: 0.9rem; }
 .lightbox { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; padding: 0; background: var(--navy-deep); color: var(--white); }

@@ -66,6 +66,7 @@ export const ongoing = [
       "Photos from December 2026 show the concrete frame standing on two floors, slabs cast, and block walls going up on the ground floor.",
     ],
     cover: "sadah-frame",
+    homePhoto: "sadah-pump",
     steps: [
       {
         title: ["الهيكل الخرساني", "Concrete frame"],
@@ -112,8 +113,12 @@ export const ongoing = [
       ],
     ],
     stage: [
-      "العمل يسير شارعاً بعد شارع: تجهيز التربة، ثم الكربستون، ثم الرصف. التواريخ أدناه مأخوذة من ختم الكاميرا على الصور نفسها.",
-      "Work moves strip by strip: ground preparation, then kerbs, then paving. The dates below come from the camera stamp on the photos themselves.",
+      "العمل يسير شارعاً بعد شارع: تجهيز التربة، ثم الكربستون، ثم الرصف.",
+      "Work moves strip by strip: ground preparation, then kerbs, then paving.",
+    ],
+    diaryNote: [
+      "التواريخ مأخوذة من ختم الكاميرا على الصور نفسها.",
+      "The dates come from the camera stamp on the photos themselves.",
     ],
     cover: "khoudh-paving-done",
     steps: [
@@ -124,17 +129,17 @@ export const ongoing = [
       },
       {
         date: "2026-12-07",
-        title: ["تفريغ دفعة جديدة من البلاط", "Unloading a new batch of pavers"],
+        title: ["تفريغ البلاط في الموقع", "Unloading the pavers"],
         photos: ["khoudh-pallets", "khoudh-unloading"],
       },
       {
         date: "2026-12-08",
-        title: ["اكتمال رصف أول مساحة", "First paved strip complete"],
+        title: ["مساحة اكتمل رصفها", "A finished strip of paving"],
         photos: ["khoudh-paving-done"],
       },
       {
         date: "2026-12-16",
-        title: ["تثبيت البلاط بالرمل", "Sanding the joints"],
+        title: ["استكمال الرصف", "Finishing the paving"],
         photos: ["khoudh-sanding"],
       },
       {
