@@ -14,15 +14,18 @@
 .panel-top button, .actions button { min-height: 36px; padding-inline: 0.8rem; border: 1px solid currentcolor; background: none; color: inherit; font: 600 0.85rem Alexandria, sans-serif; cursor: pointer; }
 .panel { padding-block: 2.2rem 4rem; }
 .panel > * + * { margin-block-start: 1.6rem; }
+.panel .table { font-size: 0.95rem; }
+@media (max-width: 760px) { .panel .table { display: block; overflow-x: auto; } }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; }
 .tiles a { display: block; padding: 1.1rem 1.2rem; border: 1px solid var(--line); border-inline-start: 4px solid var(--gold); text-decoration: none; }
 .tiles strong { display: block; font-size: 2rem; line-height: 1.3; }
 .grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.1rem; }
+.grid-form [name^=title], .grid-form [name^=scope] { text-overflow: ellipsis; }
 .grid-form .note, .grid-form .tick, .grid-form .button { grid-column: 1 / -1; justify-self: start; }
 .button.quiet { background: none; }
 .letter { max-width: 48rem; padding: 1.2rem; background: var(--tint); white-space: pre-wrap; }
 .secret { padding: 1rem 1.2rem; border: 2px solid var(--gold); }
 .secret strong { font-family: Consolas, monospace; }
-.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.actions form { display: inline-block; margin: 0.15rem 0; margin-inline-end: 0.4rem; }
 .danger { padding-block-start: 1.5rem; border-block-start: 1px solid var(--line); display: grid; gap: 0.7rem; justify-items: start; }
 .danger h2 { font-size: 1.2rem; }
