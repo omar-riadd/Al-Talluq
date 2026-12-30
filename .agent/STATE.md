@@ -1,4 +1,4 @@
-# Project State (updated: 2026-12-30 12:19 +02:00)
+# Project State (updated: 2026-12-30 12:47 +02:00)
 
 ## Goal
 Bilingual (`/ar` RTL default, `/en` LTR) corporate website + unprefixed `/admin` CMS & Inquiry Inbox for **Al-Ta'lluq Golden Trad. & Cont. Est.** (Salalah, Oman; C.R. `1066362`, VAT `OM1100181500`; domain `al-talluq.com`).
@@ -51,5 +51,5 @@ Stack (`tech-stack.md`): TypeScript (strict), Node.js 24 LTS, Next.js 16 (`16.5.
 
 ## Git
 - Branch: `main` (`origin` → `https://github.com/omar-riadd/Al-Ta-lluq.git`)
-- Last commit: `afa42d9` (`feat(projects): allow nullable progress, publish ongoing Seeb & Sadah, import 17 draft projects`)
-- Working tree: clean
+- Last code commit (`origin/main`): `afa42d9` (`feat(projects): allow nullable progress, publish ongoing Seeb & Sadah, import 17 draft projects`)
+- Working tree: clean (local `main` has doc/state sync commits ahead of `origin/main`)
