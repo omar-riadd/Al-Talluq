@@ -1,0 +1,229 @@
+{
+ "sadah-frame": {
+  "w": 1600,
+  "h": 1200,
+  "widths": [
+   480,
+   960,
+   1600
+  ]
+ },
+ "sadah-sunrise": {
+  "w": 1600,
+  "h": 1200,
+  "widths": [
+   480,
+   960,
+   1600
+  ]
+ },
+ "sadah-side": {
+  "w": 1200,
+  "h": 1120,
+  "widths": [
+   480,
+   960
+  ]
+ },
+ "sadah-evening": {
+  "w": 1600,
+  "h": 1200,
+  "widths": [
+   480,
+   960,
+   1600
+  ]
+ },
+ "sadah-pump": {
+  "w": 1600,
+  "h": 1200,
+  "widths": [
+   480,
+   960,
+   1600
+  ]
+ },
+ "sadah-slab-day": {
+  "w": 1600,
+  "h": 1200,
+  "widths": [
+   480,
+   960,
+   1600
+  ]
+ },
+ "sadah-slab-curing": {
+  "w": 1600,
+  "h": 1200,
+  "widths": [
+   480,
+   960,
+   1600
+  ]
+ },
+ "sadah-slab-night": {
+  "w": 1600,
+  "h": 1200,
+  "widths": [
+   480,
+   960,
+   1600
+  ]
+ },
+ "sadah-truck": {
+  "w": 1600,
+  "h": 900,
+  "widths": [
+   480,
+   960,
+   1600
+  ]
+ },
+ "sadah-blocks": {
+  "w": 1200,
+  "h": 1600,
+  "widths": [
+   480,
+   960
+  ]
+ },
+ "sadah-walls-a": {
+  "w": 1600,
+  "h": 1044,
+  "widths": [
+   480,
+   960,
+   1600
+  ]
+ },
+ "sadah-walls-b": {
+  "w": 1600,
+  "h": 1044,
+  "widths": [
+   480,
+   960,
+   1600
+  ]
+ },
+ "sadah-walls-c": {
+  "w": 1600,
+  "h": 1044,
+  "widths": [
+   480,
+   960,
+   1600
+  ]
+ },
+ "sadah-corner": {
+  "w": 1600,
+  "h": 1200,
+  "widths": [
+   480,
+   960,
+   1600
+  ]
+ },
+ "sadah-sign": {
+  "w": 1200,
+  "h": 1408,
+  "widths": [
+   480,
+   960
+  ]
+ },
+ "khoudh-ground": {
+  "w": 1200,
+  "h": 1512,
+  "widths": [
+   480,
+   960
+  ]
+ },
+ "khoudh-delivery": {
+  "w": 1200,
+  "h": 1512,
+  "widths": [
+   480,
+   960
+  ]
+ },
+ "khoudh-pallets": {
+  "w": 1200,
+  "h": 1512,
+  "widths": [
+   480,
+   960
+  ]
+ },
+ "khoudh-unloading": {
+  "w": 1200,
+  "h": 1512,
+  "widths": [
+   480,
+   960
+  ]
+ },
+ "khoudh-paving-done": {
+  "w": 1200,
+  "h": 1512,
+  "widths": [
+   480,
+   960
+  ]
+ },
+ "khoudh-sanding": {
+  "w": 1200,
+  "h": 1512,
+  "widths": [
+   480,
+   960
+  ]
+ },
+ "khoudh-kerb": {
+  "w": 1200,
+  "h": 1512,
+  "widths": [
+   480,
+   960
+  ]
+ },
+ "khoudh-crane": {
+  "w": 1200,
+  "h": 1512,
+  "widths": [
+   480,
+   960
+  ]
+ },
+ "khoudh-walkway": {
+  "w": 1200,
+  "h": 1512,
+  "widths": [
+   480,
+   960
+  ]
+ },
+ "khoudh-bed": {
+  "w": 900,
+  "h": 1600,
+  "widths": [
+   480
+  ]
+ },
+ "khoudh-chamber-open": {
+  "w": 1200,
+  "h": 1600,
+  "widths": [
+   480,
+   960
+  ]
+ },
+ "khoudh-chamber-slab": {
+  "w": 1200,
+  "h": 1600,
+  "widths": [
+   480,
+   960
+  ]
+ }
+}
