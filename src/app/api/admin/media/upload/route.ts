@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { mediaAssets } from "@/db/schema/media";
 import { auditLogs } from "@/db/schema/ops";
 import { AuthError, requireAuth } from "@/lib/auth-guard";
+import { PayloadTooLargeError, readBoundedRequestBuffer } from "@/lib/security/body-limit";
 import { assertSameOrigin, CsrfOriginError } from "@/lib/security/origin";
 import {
   detectMagicBytes,
@@ -13,10 +14,14 @@ import {
 } from "@/lib/storage/media-processor";
 import {
   buildStorageKey,
+  deleteStorageObject,
   putStorageObject,
   StorageConfigError,
   type BucketVisibility,
 } from "@/lib/storage/r2";
+
+/** Hard multipart cap (4 MB file + 256 KB form overhead) enforced incrementally on the stream. */
+const MAX_ADMIN_UPLOAD_MULTIPART_BYTES = MAX_PROXY_UPLOAD_BYTES + 256 * 1024;
 
 export async function POST(request: Request) {
   try {
@@ -28,7 +33,30 @@ export async function POST(request: Request) {
       headers: request.headers,
     });
 
-    const formData = await request.formData();
+    const rawContentType = request.headers.get("content-type") ?? "";
+    if (!rawContentType.toLowerCase().includes("multipart/form-data")) {
+      return NextResponse.json(
+        {
+          error: "Unsupported Content-Type. Use multipart/form-data.",
+          code: "UNSUPPORTED_CONTENT_TYPE",
+        },
+        { status: 415 },
+      );
+    }
+
+    const boundedBuffer = await readBoundedRequestBuffer(request, MAX_ADMIN_UPLOAD_MULTIPART_BYTES);
+    let formData: FormData;
+    try {
+      formData = await new Response(new Uint8Array(boundedBuffer), {
+        headers: { "content-type": rawContentType },
+      }).formData();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid multipart form payload.", code: "INVALID_MULTIPART" },
+        { status: 400 },
+      );
+    }
+
     const fileEntry = formData.get("file");
     if (!(fileEntry instanceof File)) {
       return NextResponse.json(
@@ -115,34 +143,47 @@ export async function POST(request: Request) {
       contentType: mimeType,
     });
 
-    const [created] = await db
-      .insert(mediaAssets)
-      .values({
-        storageKey,
-        bucketVisibility: visibility,
-        publicUrl: visibility === "private" ? null : publicUrl,
-        mimeType,
-        width,
-        height,
-        sizeBytes: finalBuffer.byteLength,
-        altAr,
-        altEn,
-        sourceOrigin,
-      })
-      .returning();
+    let created: typeof mediaAssets.$inferSelect;
+    try {
+      created = await db.transaction(async (tx) => {
+        const [inserted] = await tx
+          .insert(mediaAssets)
+          .values({
+            storageKey,
+            bucketVisibility: visibility,
+            publicUrl: visibility === "private" ? null : publicUrl,
+            mimeType,
+            width,
+            height,
+            sizeBytes: finalBuffer.byteLength,
+            altAr,
+            altEn,
+            sourceOrigin,
+          })
+          .returning();
 
-    await db.insert(auditLogs).values({
-      userId: actor.id,
-      action: "create",
-      entityType: "media_assets",
-      entityId: created!.id,
-      summary: `Uploaded ${mimeType} (${visibility}, ${finalBuffer.byteLength} bytes).`,
-    });
+        await tx.insert(auditLogs).values({
+          userId: actor.id,
+          action: "create",
+          entityType: "media_assets",
+          entityId: inserted!.id,
+          summary: `Uploaded ${mimeType} (${visibility}, ${finalBuffer.byteLength} bytes).`,
+        });
+
+        return inserted!;
+      });
+    } catch (dbErr) {
+      await deleteStorageObject({ visibility, storageKey }).catch(() => undefined);
+      throw dbErr;
+    }
 
     return NextResponse.json({ asset: created }, { status: 201 });
   } catch (err) {
     if (err instanceof CsrfOriginError || err instanceof AuthError) {
       return NextResponse.json({ error: err.message, code: err.code }, { status: err.status });
+    }
+    if (err instanceof PayloadTooLargeError) {
+      return NextResponse.json({ error: err.message, code: err.code }, { status: 413 });
     }
     if (err instanceof MediaValidationError) {
       return NextResponse.json({ error: err.message, code: err.code }, { status: 400 });

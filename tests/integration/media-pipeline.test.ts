@@ -1,8 +1,10 @@
 import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
 import { and, eq, inArray } from "drizzle-orm";
 import { hashPassword } from "better-auth/crypto";
 import sharp from "sharp";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { POST as confirmPost } from "@/app/api/admin/media/confirm/route";
 import { POST as presignPost } from "@/app/api/admin/media/presign/route";
 import { POST as uploadPost } from "@/app/api/admin/media/upload/route";
@@ -67,7 +69,7 @@ async function signInCookie(email: string, password: string): Promise<string> {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      "x-forwarded-for": `198.51.100.${Math.floor(Math.random() * 200) + 1}`,
+      "cf-connecting-ip": `198.51.100.${Math.floor(Math.random() * 200) + 1}`,
     },
     body: JSON.stringify({ email, password }),
   });
@@ -568,6 +570,48 @@ describe.skipIf(!hasDatabase)(
       await expect(
         getStorageObjectBuffer({ visibility: "public", storageKey: asset.storageKey }),
       ).rejects.toBeInstanceOf(StorageNotFoundError);
+    });
+
+    it("rejects oversized multipart streams with 413 PAYLOAD_TOO_LARGE and deletes uploaded storage objects when DB insert fails", async () => {
+      // 1. > 4.25 MB stream aborted incrementally with 413 PAYLOAD_TOO_LARGE
+      const hugeBuf = Buffer.alloc(MAX_PROXY_UPLOAD_BYTES + 300 * 1024, 0x20);
+      hugeBuf.write("%PDF-1.4", 0, "ascii");
+      const hugeFile = new File([hugeBuf], "huge.pdf", { type: "application/pdf" });
+      const hugeRes = await uploadPost(makeUploadRequest(hugeFile, { cookie: adminCookie }));
+      expect(hugeRes.status).toBe(413);
+      const hugeBody = (await hugeRes.json()) as { code: string };
+      expect(hugeBody.code).toBe("PAYLOAD_TOO_LARGE");
+
+      // 2. DB insert failure cleans up the already-uploaded storage object
+      const publicDir = path.resolve(process.cwd(), ".local-storage", "public", "public");
+      const beforeFiles = new Set(await fs.readdir(publicDir).catch(() => []));
+
+      const pngBytes = await sharp({
+        create: { width: 24, height: 24, channels: 3, background: { r: 20, g: 45, b: 73 } },
+      })
+        .png()
+        .toBuffer();
+
+      const txSpy = vi
+        .spyOn(db, "transaction")
+        .mockRejectedValueOnce(new Error("Simulated DB down"));
+      try {
+        const failRes = await uploadPost(
+          makeUploadRequest(
+            new File([new Uint8Array(pngBytes)], "rollback.png", { type: "image/png" }),
+            {
+              cookie: adminCookie,
+            },
+          ),
+        );
+        expect(failRes.status).toBe(500);
+      } finally {
+        txSpy.mockRestore();
+      }
+
+      const afterFiles = await fs.readdir(publicDir).catch(() => []);
+      const orphaned = afterFiles.filter((f) => !beforeFiles.has(f));
+      expect(orphaned).toHaveLength(0);
     });
   },
 );

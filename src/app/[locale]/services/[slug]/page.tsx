@@ -75,6 +75,9 @@ export default async function ServiceDetailPage({
   const description = locale === "ar" ? service.descriptionAr : service.descriptionEn;
   const capabilities = locale === "ar" ? service.capabilitiesAr : service.capabilitiesEn;
 
+  const coverAlt =
+    (locale === "ar" ? service.coverMedia?.altAr : service.coverMedia?.altEn)?.trim() || title;
+
   const serviceJsonLd = buildServiceJsonLd({ locale, service, settings });
   const breadcrumbJsonLd = buildBreadcrumbJsonLd({
     locale,
@@ -105,8 +108,14 @@ export default async function ServiceDetailPage({
       </section>
 
       <section className="border-b border-line bg-paper py-16">
-        <div className="theme-container flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
-          <div className="max-w-3xl space-y-6">
+        <div
+          className={
+            service.coverMedia
+              ? "theme-container grid items-start gap-8 lg:grid-cols-12"
+              : "theme-container flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between"
+          }
+        >
+          <div className={service.coverMedia ? "space-y-6 lg:col-span-7" : "max-w-3xl space-y-6"}>
             <p className="whitespace-pre-line text-base leading-relaxed text-ink-muted">
               {description || summary}
             </p>
@@ -127,16 +136,42 @@ export default async function ServiceDetailPage({
                 </ul>
               </div>
             ) : null}
+            {service.coverMedia ? (
+              <div className="pt-2">
+                <Link
+                  href="/contact"
+                  className="inline-flex min-h-12 items-center bg-accent px-6 py-3 text-sm font-bold text-on-accent"
+                  style={{ borderRadius: "var(--theme-radius)" }}
+                >
+                  {tServices("requestQuoteForService")}
+                </Link>
+              </div>
+            ) : null}
           </div>
-          <div className="shrink-0">
-            <Link
-              href="/contact"
-              className="inline-flex min-h-12 items-center bg-accent px-6 py-3 text-sm font-bold text-on-accent"
+
+          {service.coverMedia ? (
+            <div
+              className="overflow-hidden border border-line bg-surface lg:col-span-5"
               style={{ borderRadius: "var(--theme-radius)" }}
             >
-              {tServices("requestQuoteForService")}
-            </Link>
-          </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={service.coverMedia.publicUrl}
+                alt={coverAlt}
+                className="aspect-[16/10] w-full object-cover"
+              />
+            </div>
+          ) : (
+            <div className="shrink-0">
+              <Link
+                href="/contact"
+                className="inline-flex min-h-12 items-center bg-accent px-6 py-3 text-sm font-bold text-on-accent"
+                style={{ borderRadius: "var(--theme-radius)" }}
+              >
+                {tServices("requestQuoteForService")}
+              </Link>
+            </div>
+          )}
         </div>
       </section>
 

@@ -81,7 +81,7 @@ async function signInCookie(email: string, password: string): Promise<string> {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      "x-forwarded-for": `198.51.100.${Math.floor(Math.random() * 200) + 1}`,
+      "cf-connecting-ip": `198.51.100.${Math.floor(Math.random() * 200) + 1}`,
     },
     body: JSON.stringify({ email, password }),
   });
@@ -603,14 +603,16 @@ describe.skipIf(!hasDatabase)(
       createdUserIds.push(created.id);
       expect(created.mustChangePassword).toBe(true);
 
-      // Sign in with temporary password -> blocked by PASSWORD_CHANGE_REQUIRED
+      // Sign in with temporary password from two devices -> both blocked by PASSWORD_CHANGE_REQUIRED
       const firstCookie = await signInCookie(newEmail, tempPw);
       const firstHeaders = new Headers({ cookie: firstCookie });
+      const secondCookie = await signInCookie(newEmail, tempPw);
+      const secondHeaders = new Headers({ cookie: secondCookie });
       await expect(
         requireAuth({ roles: ["admin", "editor"], require2FA: false, headers: firstHeaders }),
       ).rejects.toMatchObject({ status: 403, code: "PASSWORD_CHANGE_REQUIRED" });
 
-      // User changes temporary password -> unblocked
+      // User changes temporary password -> current session unblocked, other session revoked
       const changeRes = await changeOwnPassword(
         { currentPassword: tempPw, newPassword: personalPw },
         { headers: firstHeaders },
@@ -623,6 +625,16 @@ describe.skipIf(!hasDatabase)(
         headers: firstHeaders,
       });
       expect(verifiedUser.mustChangePassword).toBe(false);
+
+      await expect(
+        requireAuth({ roles: ["admin", "editor"], require2FA: false, headers: secondHeaders }),
+      ).rejects.toMatchObject({ status: 401, code: "UNAUTHENTICATED" });
+
+      const remainingUserSessions = await db
+        .select({ id: session.id })
+        .from(session)
+        .where(eq(session.userId, created.id));
+      expect(remainingUserSessions).toHaveLength(1);
 
       // Admin resets user password -> revokes active session, sets mustChangePassword = true, logs password_reset
       await resetAdminUserPassword(

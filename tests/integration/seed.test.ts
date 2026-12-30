@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { db, pool } from "@/db";
 import {
@@ -16,16 +16,7 @@ import {
   timelineMilestones,
 } from "@/db/schema";
 import { runSeed } from "@/db/seed";
-import {
-  getPublicAwards,
-  getPublicContentBlocks,
-  getPublicEquipmentFleet,
-  getPublicOrgNodes,
-  getPublicProjectBySlug,
-  getPublicProjects,
-  getPublicServiceBySlug,
-  getPublicServices,
-} from "@/lib/queries/public";
+import { getPublicProjectBySlug, getPublicServiceBySlug } from "@/lib/queries/public";
 
 const databaseUrl = process.env.DATABASE_URL;
 const hasDatabase = Boolean(databaseUrl);

@@ -226,37 +226,56 @@ export default async function LocaleHomePage({
           </div>
 
           <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {servicesList.map((service, index) => (
-              <article
-                key={service.id}
-                className="flex flex-col border border-line bg-surface p-6 text-ink transition-colors hover:border-accent"
-                style={{ borderRadius: "var(--theme-radius)" }}
-              >
-                <span className="font-display text-xs font-bold tabular-nums text-accent-text">
-                  <BidiLtr>{String(index + 1).padStart(2, "0")}</BidiLtr>
-                </span>
-                <h3 className="mt-2 font-display text-xl font-bold text-ink">
-                  <Link href={`/services/${service.slug}`} className="hover:underline">
-                    {locale === "ar" ? service.titleAr : service.titleEn}
-                  </Link>
-                </h3>
-                <p className="mt-3 flex-1 text-sm text-ink-muted">
-                  {locale === "ar" ? service.summaryAr : service.summaryEn}
-                </p>
-                <div className="mt-5">
-                  <Link
-                    href={`/services/${service.slug}`}
-                    className="text-xs font-semibold text-ink underline-offset-4 hover:text-accent-text hover:underline"
-                  >
-                    {tCommon("learnMore")}
-                    <span className="sr-only">
-                      {" "}
-                      — {locale === "ar" ? service.titleAr : service.titleEn}
+            {servicesList.map((service, index) => {
+              const serviceTitle = locale === "ar" ? service.titleAr : service.titleEn;
+              const coverAlt =
+                (locale === "ar" ? service.coverMedia?.altAr : service.coverMedia?.altEn)?.trim() ||
+                serviceTitle;
+              return (
+                <article
+                  key={service.id}
+                  className="flex flex-col overflow-hidden border border-line bg-surface text-ink transition-colors hover:border-accent"
+                  style={{ borderRadius: "var(--theme-radius)" }}
+                >
+                  {service.coverMedia ? (
+                    <Link
+                      href={`/services/${service.slug}`}
+                      className="block border-b border-line bg-paper"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={service.coverMedia.publicUrl}
+                        alt={coverAlt}
+                        className="aspect-[16/10] w-full object-cover"
+                        loading="lazy"
+                      />
+                    </Link>
+                  ) : null}
+                  <div className="flex flex-1 flex-col p-6">
+                    <span className="font-display text-xs font-bold tabular-nums text-accent-text">
+                      <BidiLtr>{String(index + 1).padStart(2, "0")}</BidiLtr>
                     </span>
-                  </Link>
-                </div>
-              </article>
-            ))}
+                    <h3 className="mt-2 font-display text-xl font-bold text-ink">
+                      <Link href={`/services/${service.slug}`} className="hover:underline">
+                        {serviceTitle}
+                      </Link>
+                    </h3>
+                    <p className="mt-3 flex-1 text-sm text-ink-muted">
+                      {locale === "ar" ? service.summaryAr : service.summaryEn}
+                    </p>
+                    <div className="mt-5">
+                      <Link
+                        href={`/services/${service.slug}`}
+                        className="text-xs font-semibold text-ink underline-offset-4 hover:text-accent-text hover:underline"
+                      >
+                        {tCommon("learnMore")}
+                        <span className="sr-only"> — {serviceTitle}</span>
+                      </Link>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </div>
       </section>

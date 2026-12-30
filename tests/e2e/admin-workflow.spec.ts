@@ -47,7 +47,7 @@ function generateTotpCode(secretBase32: string, timestampMs = Date.now()): strin
 }
 
 test.describe("Step 4.5 — Admin End-to-End Workflow & RBAC", () => {
-  test.use({ extraHTTPHeaders: { "x-forwarded-for": "198.51.100.45" } });
+  test.use({ extraHTTPHeaders: { "cf-connecting-ip": "198.51.100.45" } });
   const createdUserIds: string[] = [];
   const createdProjectSlugs: string[] = [];
   const createdInquiryIds: string[] = [];
@@ -316,7 +316,7 @@ test.describe("Step 4.5 — Admin End-to-End Workflow & RBAC", () => {
 
     // 4. Editor session: blocked from /api/admin/inquiries/export (403), /admin/users, and /admin/audit-logs
     const editorContext = await browser.newContext({
-      extraHTTPHeaders: { "x-forwarded-for": "198.51.100.46" },
+      extraHTTPHeaders: { "cf-connecting-ip": "198.51.100.46" },
     });
     const editorPage = await editorContext.newPage();
     await editorPage.goto("/admin/login");

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -24,6 +25,7 @@ const loginSchema = z.object({
 type LoginValues = z.infer<typeof loginSchema>;
 
 export function AdminLoginForm({ dict }: { dict: AdminDictionary }) {
+  const router = useRouter();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const {
@@ -57,11 +59,13 @@ export function AdminLoginForm({ dict }: { dict: AdminDictionary }) {
 
       const data = result.data as { twoFactorRedirect?: boolean } | null;
       if (data?.twoFactorRedirect) {
-        window.location.assign("/admin/2fa?mode=verify");
+        router.replace("/admin/2fa?mode=verify");
+        router.refresh();
         return;
       }
 
-      window.location.assign("/admin");
+      router.replace("/admin");
+      router.refresh();
     } catch {
       setErrorMessage(dict.login.genericError);
     }

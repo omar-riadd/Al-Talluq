@@ -48,7 +48,7 @@ async function signInAndGetCookieHeader(email: string, password: string): Promis
     method: "POST",
     headers: {
       "content-type": "application/json",
-      "x-forwarded-for": `198.51.100.${Math.floor(Math.random() * 200) + 1}`,
+      "cf-connecting-ip": `198.51.100.${Math.floor(Math.random() * 200) + 1}`,
     },
     body: JSON.stringify({ email, password }),
   });
@@ -136,7 +136,7 @@ describe.skipIf(!hasDatabase)("Better Auth + RBAC + Mandatory Admin 2FA", () => 
       method: "POST",
       headers: {
         "content-type": "application/json",
-        "x-forwarded-for": "198.51.100.250",
+        "cf-connecting-ip": "198.51.100.250",
       },
       body: JSON.stringify({
         name: "Unauthorized Public User",

@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { account, session, twoFactor, user } from "@/db/schema/auth";
@@ -423,12 +423,15 @@ export async function changeOwnPassword(
       .update(user)
       .set({ mustChangePassword: false, updatedAt: now })
       .where(eq(user.id, actor.id));
+    await tx
+      .delete(session)
+      .where(and(eq(session.userId, actor.id), ne(session.id, actor.sessionId)));
     await tx.insert(auditLogs).values({
       userId: actor.id,
       action: "password_change",
       entityType: "user",
       entityId: actor.id,
-      summary: "User changed temporary password on first login.",
+      summary: "User changed temporary password on first login and revoked other sessions.",
     });
   });
 

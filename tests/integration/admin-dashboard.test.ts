@@ -78,11 +78,18 @@ async function createStaffUser(params: {
   return userId;
 }
 
-async function authPost(path: string, body: unknown, opts?: { cookie?: string; ip?: string }) {
+async function authPost(
+  path: string,
+  body: unknown,
+  opts?: { cookie?: string; ip?: string; xForwardedFor?: string },
+) {
   const headers = new Headers({
     "content-type": "application/json",
-    "x-forwarded-for": opts?.ip ?? `198.51.100.${Math.floor(Math.random() * 200) + 1}`,
+    "cf-connecting-ip": opts?.ip ?? `198.51.100.${Math.floor(Math.random() * 200) + 1}`,
   });
+  if (opts?.xForwardedFor) {
+    headers.set("x-forwarded-for", opts.xForwardedFor);
+  }
   if (opts?.cookie) {
     headers.set("cookie", opts.cookie);
   }
@@ -353,6 +360,81 @@ describe.skipIf(!hasDatabase)(
         }
       }
       expect(backupRateLimited).toBe(true);
+    });
+
+    it("ignores spoofed X-Forwarded-For headers and keys sign-in and TOTP rate-limit buckets strictly by cf-connecting-ip", async () => {
+      // 1. Sign-in (/sign-in/email, max 10 / 15m):
+      // Attacker rotates spoofed / multi-hop X-Forwarded-For while keeping the same cf-connecting-ip.
+      const attackerLoginIp = "203.0.113.51";
+      const victimLoginIp = "203.0.113.52";
+      const sharedMultiHopXff = "198.51.100.77, 10.0.0.1";
+
+      for (let i = 0; i < 10; i++) {
+        const res = await authPost(
+          "/sign-in/email",
+          { email: "nobody@test.local", password: "WrongPassword123!" },
+          {
+            ip: attackerLoginIp,
+            xForwardedFor: i % 2 === 0 ? `198.51.100.${i + 10}` : sharedMultiHopXff,
+          },
+        );
+        expect(res.status).not.toBe(429);
+      }
+
+      // 11th request from the same cf-connecting-ip with a brand-new spoofed X-Forwarded-For MUST still hit 429
+      const attackerBlocked = await authPost(
+        "/sign-in/email",
+        { email: "nobody@test.local", password: "WrongPassword123!" },
+        { ip: attackerLoginIp, xForwardedFor: "198.51.100.240" },
+      );
+      expect(attackerBlocked.status).toBe(429);
+
+      // A different cf-connecting-ip sending the SAME spoofed multi-hop X-Forwarded-For MUST NOT be merged into the blocked bucket
+      const victimSignIn = await authPost(
+        "/sign-in/email",
+        { email: editorEmail, password },
+        { ip: victimLoginIp, xForwardedFor: sharedMultiHopXff },
+      );
+      expect(victimSignIn.status).toBe(200);
+
+      // 2. TOTP (/two-factor/verify-totp, max 5 / 15m):
+      const attackerTotpIp = "203.0.113.61";
+      const victimTotpIp = "203.0.113.62";
+
+      for (let i = 0; i < 5; i++) {
+        const res = await authPost(
+          "/two-factor/verify-totp",
+          { code: "000000" },
+          {
+            ip: attackerTotpIp,
+            xForwardedFor: i % 2 === 0 ? `198.51.100.${i + 30}` : sharedMultiHopXff,
+          },
+        );
+        expect(res.status).not.toBe(429);
+      }
+
+      // 6th TOTP attempt from the same cf-connecting-ip with a brand-new spoofed X-Forwarded-For MUST hit 429
+      const attackerTotpBlocked = await authPost(
+        "/two-factor/verify-totp",
+        { code: "000000" },
+        { ip: attackerTotpIp, xForwardedFor: "198.51.100.241" },
+      );
+      expect(attackerTotpBlocked.status).toBe(429);
+
+      // A different cf-connecting-ip sending the SAME spoofed multi-hop X-Forwarded-For MUST NOT be rate-limited
+      const victimTotpAttempt = await authPost(
+        "/two-factor/verify-totp",
+        { code: "000000" },
+        { ip: victimTotpIp, xForwardedFor: sharedMultiHopXff },
+      );
+      expect(victimTotpAttempt.status).not.toBe(429);
+
+      // Verify DB rate_limit rows are keyed by cf-connecting-ip, never by spoofed XFF or "no-trusted-ip"
+      const rlRows = await db.select({ key: rateLimit.key }).from(rateLimit);
+      const keys = rlRows.map((r) => r.key);
+      expect(keys.some((k) => k.startsWith(`${attackerLoginIp}|`))).toBe(true);
+      expect(keys.some((k) => k.startsWith(`${attackerTotpIp}|`))).toBe(true);
+      expect(keys.some((k) => k.startsWith("no-trusted-ip|"))).toBe(false);
     });
   },
 );

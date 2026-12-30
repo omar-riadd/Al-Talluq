@@ -27,6 +27,7 @@ export class AuthError extends Error {
 
 export interface AuthenticatedUser {
   id: string;
+  sessionId: string;
   email: string;
   name: string;
   role: UserRole;
@@ -61,7 +62,7 @@ export async function requireAuth(options: RequireAuthOptions = {}): Promise<Aut
   const reqHeaders = options.headers ?? (await nextHeaders());
   const sessionResult = await auth.api.getSession({ headers: reqHeaders });
 
-  if (!sessionResult?.user?.id) {
+  if (!sessionResult?.user?.id || !sessionResult.session?.id) {
     throw new AuthError(401, "UNAUTHENTICATED", "Authentication required.");
   }
 
@@ -115,6 +116,7 @@ export async function requireAuth(options: RequireAuthOptions = {}): Promise<Aut
 
   return {
     id: dbUser.id,
+    sessionId: sessionResult.session.id,
     email: dbUser.email,
     name: dbUser.name,
     role: verifiedRole,

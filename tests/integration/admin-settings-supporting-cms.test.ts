@@ -101,7 +101,7 @@ async function signInCookie(email: string, password: string): Promise<string> {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      "x-forwarded-for": `198.51.100.${Math.floor(Math.random() * 200) + 1}`,
+      "cf-connecting-ip": `198.51.100.${Math.floor(Math.random() * 200) + 1}`,
     },
     body: JSON.stringify({ email, password }),
   });

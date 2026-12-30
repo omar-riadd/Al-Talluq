@@ -95,7 +95,7 @@ export function AdminShell({ locale, dict, user, children }: AdminShellProps) {
     router.refresh();
   };
 
-  const sidebarContent = (
+  const renderSidebar = (variant: "desktop" | "mobile") => (
     <div className="flex h-full flex-col">
       <div className="border-b border-slate-200 px-5 py-4">
         <p className="text-base font-bold text-slate-900">{dict.brandTitle}</p>
@@ -150,7 +150,9 @@ export function AdminShell({ locale, dict, user, children }: AdminShellProps) {
             size="sm"
             onClick={handleLocaleToggle}
             disabled={isPending}
-            data-testid="admin-locale-toggle"
+            data-testid={
+              variant === "desktop" ? "admin-locale-toggle" : "admin-mobile-locale-toggle"
+            }
             className="w-full justify-start"
           >
             <Languages className="h-4 w-4" />
@@ -167,7 +169,7 @@ export function AdminShell({ locale, dict, user, children }: AdminShellProps) {
             variant="destructive"
             size="sm"
             onClick={handleSignOut}
-            data-testid="admin-logout-btn"
+            data-testid={variant === "desktop" ? "admin-logout-btn" : "admin-mobile-logout-btn"}
             className="w-full justify-start"
           >
             <LogOut className="h-4 w-4" />
@@ -182,7 +184,7 @@ export function AdminShell({ locale, dict, user, children }: AdminShellProps) {
     <div className="min-h-screen bg-slate-50 text-slate-900 lg:flex">
       {/* Desktop Sidebar */}
       <aside className="hidden w-64 shrink-0 border-e border-slate-200 bg-white lg:block">
-        {sidebarContent}
+        {renderSidebar("desktop")}
       </aside>
 
       {/* Mobile Top Bar & Drawer */}
@@ -205,7 +207,7 @@ export function AdminShell({ locale, dict, user, children }: AdminShellProps) {
 
       {mobileOpen ? (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="w-72 max-w-[85vw] bg-white shadow-xl">{sidebarContent}</div>
+          <div className="w-72 max-w-[85vw] bg-white shadow-xl">{renderSidebar("mobile")}</div>
           <button
             type="button"
             aria-label="Close Menu"
