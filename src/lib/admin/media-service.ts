@@ -274,6 +274,16 @@ export async function publishPrivatePdf(params: {
     throw new MediaStateError("This PDF asset is already public.");
   }
 
+  // Applicant CVs are personal data and must never reach the public bucket.
+  const [linkedInquiry] = await db
+    .select({ id: inquiries.id })
+    .from(inquiries)
+    .where(eq(inquiries.attachmentMediaId, validId))
+    .limit(1);
+  if (existing.sourceOrigin === "attachment" || linkedInquiry) {
+    throw new MediaStateError("Files sent by applicants or visitors can never be published.");
+  }
+
   const pdfBuffer = await getStorageObjectBuffer({
     visibility: "private",
     storageKey: existing.storageKey,
@@ -291,15 +301,25 @@ export async function publishPrivatePdf(params: {
     throw new MediaStateError("Failed to assign public URL for published PDF.");
   }
 
-  const [updated] = await db
-    .update(mediaAssets)
-    .set({
-      storageKey: newPublicKey,
-      bucketVisibility: "public",
-      publicUrl,
-    })
-    .where(eq(mediaAssets.id, existing.id))
-    .returning();
+  let updated: typeof mediaAssets.$inferSelect | undefined;
+  try {
+    [updated] = await db
+      .update(mediaAssets)
+      .set({
+        storageKey: newPublicKey,
+        bucketVisibility: "public",
+        publicUrl,
+      })
+      .where(eq(mediaAssets.id, existing.id))
+      .returning();
+    if (!updated) throw new MediaNotFoundError();
+  } catch (err) {
+    // Never leave a public copy behind that no database row knows about
+    await deleteStorageObject({ visibility: "public", storageKey: newPublicKey }).catch(
+      () => undefined,
+    );
+    throw err;
+  }
 
   // Remove old private copy after DB update succeeds
   await deleteStorageObject({
@@ -350,11 +370,12 @@ export async function deleteMediaAsset(params: {
     throw new MediaInUseError(references);
   }
 
-  await db.delete(mediaAssets).where(eq(mediaAssets.id, validId));
+  // Storage first: if it fails the row stays, so the admin can retry and no file is orphaned.
   await deleteStorageObject({
     visibility: existing.bucketVisibility === "private" ? "private" : "public",
     storageKey: existing.storageKey,
   });
+  await db.delete(mediaAssets).where(eq(mediaAssets.id, validId));
 
   await db.insert(auditLogs).values({
     userId: actor.id,
@@ -511,10 +532,26 @@ export async function makeMediaPrivate(params: {
     .where(eq(mediaAssets.id, existing.id))
     .returning();
 
-  await deleteStorageObject({
-    visibility: "public",
-    storageKey: existing.storageKey,
-  });
+  try {
+    await deleteStorageObject({
+      visibility: "public",
+      storageKey: existing.storageKey,
+    });
+  } catch (err) {
+    // The file is still public, so the record must keep saying so until a retry succeeds.
+    await db
+      .update(mediaAssets)
+      .set({
+        storageKey: existing.storageKey,
+        bucketVisibility: "public",
+        publicUrl: existing.publicUrl,
+      })
+      .where(eq(mediaAssets.id, existing.id));
+    await deleteStorageObject({ visibility: "private", storageKey: newPrivateKey }).catch(
+      () => undefined,
+    );
+    throw err;
+  }
 
   await db.insert(auditLogs).values({
     userId: actor.id,

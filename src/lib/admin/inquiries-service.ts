@@ -287,16 +287,24 @@ export async function eraseAdminInquiryPdpl(
   }
 
   let deletedAttachment = false;
-  const isPrivateAttachment =
-    Boolean(row.attachmentMediaId) && Boolean(row.storageKey) && row.bucketVisibility === "private";
-  const privateAttachmentMediaId = isPrivateAttachment ? (row.attachmentMediaId ?? null) : null;
+  // Erase the CV wherever it is stored: a CV that somehow became public must go as well.
+  const attachment =
+    row.attachmentMediaId && row.storageKey
+      ? {
+          mediaId: row.attachmentMediaId,
+          storageKey: row.storageKey,
+          visibility: (row.bucketVisibility === "public"
+            ? "public"
+            : "private") as BucketVisibility,
+        }
+      : null;
 
   // Step 1: Write PII-free off-PC erasure tombstone FIRST (fail closed before mutating CV or DB)
   try {
     await writeTombstone({
       kind: "inquiry_erasure",
       inquiryId: validId,
-      attachmentMediaId: privateAttachmentMediaId,
+      attachmentMediaId: attachment?.mediaId ?? null,
       erasedAt: new Date().toISOString(),
     });
   } catch (err) {
@@ -309,12 +317,12 @@ export async function eraseAdminInquiryPdpl(
     );
   }
 
-  // Step 2: Delete private CV from R2 SECOND
-  if (isPrivateAttachment && row.storageKey) {
+  // Step 2: Delete CV from R2 SECOND
+  if (attachment) {
     try {
       await deleteObj({
-        visibility: "private",
-        storageKey: row.storageKey,
+        visibility: attachment.visibility,
+        storageKey: attachment.storageKey,
       });
       deletedAttachment = true;
     } catch (err) {
@@ -332,17 +340,14 @@ export async function eraseAdminInquiryPdpl(
   await db.transaction(async (tx) => {
     await tx.delete(inquiries).where(eq(inquiries.id, validId));
 
-    if (isPrivateAttachment && row.attachmentMediaId) {
-      await tx.delete(mediaAssets).where(eq(mediaAssets.id, row.attachmentMediaId));
+    if (attachment) {
+      await tx.delete(mediaAssets).where(eq(mediaAssets.id, attachment.mediaId));
       // Scrub earlier audit entries referencing this private CV attachment
       await tx
         .update(auditLogs)
         .set({ summary: "Redacted via Oman PDPL data subject erasure." })
         .where(
-          and(
-            eq(auditLogs.entityType, "media_assets"),
-            eq(auditLogs.entityId, row.attachmentMediaId),
-          ),
+          and(eq(auditLogs.entityType, "media_assets"), eq(auditLogs.entityId, attachment.mediaId)),
         );
     }
 

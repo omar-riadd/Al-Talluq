@@ -645,7 +645,19 @@ export async function evaluateReleaseGateDatabase(
       }
     }
 
-    // 3. Check published/active media assets for placeholder origins or local-storage URLs
+    // 3. Files sent by applicants must never be in the public bucket, referenced or not
+    const publicAttachments = await client.query<{ id: string }>(
+      `SELECT id FROM media_assets WHERE source_origin = 'attachment' AND bucket_visibility = 'public'`,
+    );
+    for (const media of publicAttachments.rows) {
+      violations.push({
+        category: "database",
+        code: "PUBLIC_APPLICANT_FILE",
+        message: `media_assets row "${media.id}" is an applicant file in the public bucket.`,
+      });
+    }
+
+    // 4. Check published/active media assets for placeholder origins or local-storage URLs
     const mediaRes = await client.query<{
       id: string;
       source_origin: string;

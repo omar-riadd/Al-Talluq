@@ -370,7 +370,8 @@ export function MediaLibrary({ locale, role, assets }: MediaLibraryProps) {
 
                           {role === "admin" &&
                           asset.mimeType === "application/pdf" &&
-                          asset.bucketVisibility === "private" ? (
+                          asset.bucketVisibility === "private" &&
+                          asset.sourceOrigin !== "attachment" ? (
                             <Button
                               type="button"
                               size="sm"
