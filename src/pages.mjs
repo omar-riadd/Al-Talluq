@@ -1,5 +1,5 @@
 import { about, company, credentials, services } from "../content/company.mjs";
-import { clients, completed, ongoing, projects, regions } from "../content/projects.mjs";
+import { clients, projects as contentProjects, regions } from "../content/projects.mjs";
 import { html, raw } from "./html.mjs";
 import {
   drawing,
@@ -14,9 +14,19 @@ import {
 import { countProjects, formatDate, text } from "./text.mjs";
 
 const serviceById = Object.fromEntries(services.map((s) => [s.id, s]));
-const usedClients = Object.keys(clients).filter((id) => projects.some((p) => p.client === id));
-const usedRegions = Object.keys(regions).filter((id) => projects.some((p) => p.region === id));
-const years = [...new Set(projects.map((p) => p.year).filter(Boolean))].sort((a, b) => b - a);
+
+// What the pages show. Set once at the start of every build by load().
+let projects, ongoing, completed, usedClients, usedRegions, years, options;
+
+function load(list, buildOptions) {
+  options = buildOptions;
+  projects = list;
+  ongoing = list.filter((p) => p.status === "ongoing");
+  completed = list.filter((p) => p.status === "completed");
+  usedClients = Object.keys(clients).filter((id) => list.some((p) => p.client === id));
+  usedRegions = Object.keys(regions).filter((id) => list.some((p) => p.region === id));
+  years = [...new Set(list.map((p) => p.year).filter(Boolean))].sort((a, b) => b - a);
+}
 
 // ---------------------------------------------------------------- shared pieces
 
@@ -73,7 +83,8 @@ function home(page) {
     "zawiyah-stormwater",
     "green-belt-taqah",
   ];
-  const featured = featuredIds.map((id) => completed.find((p) => p.id === id));
+  const featured = featuredIds.map((id) => completed.find((p) => p.id === id)).filter(Boolean);
+  const heroProject = ongoing.find((p) => p.id === "sadah-wali-residence");
   const stats = [
     [completed.length, ["مشروعاً منتهياً", "completed projects"]],
     [ongoing.length, ["قيد التنفيذ الآن", "under construction now"]],
@@ -92,7 +103,7 @@ function home(page) {
   </div>
   <figure class="hero-photo">
     ${photo(page, "sadah-frame", t(["مبنى سكن والي سدح قيد الإنشاء، ديسمبر 2026", "The Wali's residence in Sadah under construction, December 2026"]), { sizes: "(min-width: 900px) 560px, 100vw", eager: true })}
-    <figcaption><a href="${link("projects/sadah-wali-residence")}">${t(ongoing[0].title)}</a><span>${t(text.status.ongoing)}</span></figcaption>
+    ${heroProject ? html`<figcaption><a href="${link(`projects/${heroProject.id}`)}">${t(heroProject.title)}</a><span>${t(text.status.ongoing)}</span></figcaption>` : ""}
   </figure>
 </div></section>
 
@@ -100,21 +111,21 @@ function home(page) {
 ${stats.map(([n, label]) => html`<div><dt>${t(label)}</dt><dd>${n}</dd></div>`)}
 </dl></div></section>
 
-<section class="block"><div class="wrap">
+${ongoing.length ? html`<section class="block"><div class="wrap">
   <h2>${t(["نبني الآن", "Being built right now"])}</h2>
   ${ongoing.map(
     (p) => html`<article class="now">
-    <a class="now-photo" href="${link(`projects/${p.id}`)}" tabindex="-1" aria-hidden="true">${photo(page, p.homePhoto ?? p.cover, "", { sizes: "(min-width: 900px) 640px, 100vw" })}</a>
+    <a class="now-photo" href="${link(`projects/${p.id}`)}" tabindex="-1" aria-hidden="true">${p.cover ? photo(page, p.homePhoto ?? p.cover, "", { sizes: "(min-width: 900px) 640px, 100vw" }) : drawing(p.service)}</a>
     <div>
       <p class="card-client">${t(clients[p.client])}</p>
       <h3><a href="${link(`projects/${p.id}`)}">${t(p.title)}</a></h3>
-      <p>${t(p.lead)}</p>
-      <p>${t(p.stage)}</p>
-      <p><a class="more" href="${link(`projects/${p.id}`)}">${t(["صور من الموقع", "Photos from the site"])}</a></p>
+      ${p.lead ? html`<p>${t(p.lead)}</p>` : ""}
+      ${p.stage ? html`<p>${t(p.stage)}</p>` : ""}
+      <p><a class="more" href="${link(`projects/${p.id}`)}">${p.steps ? t(["صور من الموقع", "Photos from the site"]) : t(text.details)}</a></p>
     </div>
   </article>`,
   )}
-</div></section>
+</div></section>` : ""}
 
 <section class="block tinted"><div class="wrap">
   <h2>${t(["ماذا نفعل", "What we do"])}</h2>
@@ -199,7 +210,7 @@ function projectsPage(page) {
   return {
     title: t(text.nav.projects),
     description: t(["قائمة مشاريع مؤسسة التألق الذهبية المنتهية والجارية.", "Completed and current projects of Al-Ta'lluq Golden."]),
-    body: html`${banner(page, t(text.nav.projects), t([`${completed.length} مشروعاً منتهياً، ومشروعان قيد التنفيذ الآن.`, `${completed.length} completed projects, and two under construction now.`]))}
+    body: html`${banner(page, t(text.nav.projects), t([`المنتهية: ${countProjects(0, completed.length)}. قيد التنفيذ الآن: ${countProjects(0, ongoing.length)}.`, `${completed.length} completed, ${ongoing.length} under construction now.`]))}
 <section class="block"><div class="wrap">
   <form class="filters" hidden>
     <label class="search"><span>${t(["بحث", "Search"])}</span><input type="search" name="q" placeholder="${t(["اسم المشروع أو المكان أو الجهة", "Project, place or client"])}"></label>
@@ -237,7 +248,7 @@ const photoButton = (page, name, alt, sizes) =>
 function projectPage(page, p) {
   const { t, lang } = page;
   const crumbs = html`<a href="${page.link("projects")}">${t(text.nav.projects)}</a>`;
-  if (p.status === "ongoing") {
+  if (p.steps) {
     return {
       title: t(p.title),
       description: t(p.lead),
@@ -254,7 +265,7 @@ function projectPage(page, p) {
 </li>`)}</ol></div></section>${callToAction(page)}`,
     };
   }
-  const related = completed.filter((x) => x.service === p.service && x.id !== p.id).slice(0, 3);
+  const related = projects.filter((x) => x.service === p.service && x.id !== p.id).slice(0, 3);
   const picture = projectPicture(page, p, "(min-width: 900px) 560px, 100vw", true);
   return {
     title: t(p.title),
@@ -294,26 +305,33 @@ function galleryPage(page) {
     title: t(text.nav.gallery),
     description: t(["صور حقيقية من مواقع العمل الجارية.", "Real photos from our current sites."]),
     body: html`${banner(page, t(text.nav.gallery), t(["صور حقيقية من موقعي العمل في سدح والخوض، التُقطت في ديسمبر 2026.", "Real photos from our two sites in Sadah and Al Khoudh, taken in December 2026."]))}
-${ongoing.map((p, i) => html`<section class="block${i % 2 ? " tinted" : ""}"><div class="wrap"><div class="head-row"><h2>${t(p.title)}</h2><a class="more" href="${page.link(`projects/${p.id}`)}">${t(text.details)}</a></div>
+${ongoing.filter((p) => p.steps).map((p, i) => html`<section class="block${i % 2 ? " tinted" : ""}"><div class="wrap"><div class="head-row"><h2>${t(p.title)}</h2><a class="more" href="${page.link(`projects/${p.id}`)}">${t(text.details)}</a></div>
 <div class="wall">${p.steps.flatMap((s) => s.photos.map((name, j) => photoButton(page, name, `${t(s.title)}${s.photos.length > 1 ? ` (${j + 1})` : ""}`, "(min-width: 900px) 300px, 50vw")))}</div></div></section>`)}${callToAction(page)}`,
   };
 }
 
 function contactPage(page) {
   const { t } = page;
+  const onServer = options.enquiries === "server";
   const field = (name, label, attrs = "") => html`<label><span>${t(label)}</span><input name="${name}" ${raw(attrs)}></label>`;
   return {
     title: t(text.nav.contact),
     description: t(["تواصل مع مؤسسة التألق الذهبية في صلالة.", "Contact Al-Ta'lluq Golden in Salalah."]),
-    body: html`${banner(page, t(text.nav.contact), t(["اكتب طلبك هنا ويفتح معك في واتساب جاهزاً للإرسال.", "Write your request here and it opens in WhatsApp, ready to send."]))}
+    body: html`${banner(page, t(text.nav.contact), onServer ? t(["أرسل طلبك ونتواصل معك.", "Send your request and we will contact you."]) : t(["اكتب طلبك هنا ويفتح معك في واتساب جاهزاً للإرسال.", "Write your request here and it opens in WhatsApp, ready to send."]))}
 <section class="block"><div class="wrap two">
-<form class="contact" action="${whatsappUrl}" method="get" data-whatsapp>
+<form class="contact" ${onServer ? raw(`action="${page.up}api/inquiries" method="post"`) : raw(`action="${whatsappUrl}" method="get" data-whatsapp`)}>
+  ${onServer ? html`<input type="hidden" name="lang" value="${page.code}">` : ""}
   ${field("name", ["الاسم", "Name"], 'autocomplete="name" maxlength="120"')}
   ${field("company", ["الشركة (اختياري)", "Company (optional)"], 'autocomplete="organization" maxlength="160"')}
   <label><span>${t(["نوع العمل", "Type of work"])}</span><select name="service">${services.map((s) => html`<option>${t(s.title)}</option>`)}<option>${t(["أخرى", "Other"])}</option></select></label>
   <label><span>${t(["تفاصيل الطلب", "Your request"])}</span><textarea name="text" rows="6" maxlength="1500" required></textarea></label>
-  <p class="note">${t(["لا يحفظ هذا الموقع ما تكتبه. الرسالة تذهب إلى واتساب فقط عند إرسالك لها.", "This website does not store what you write. The message only goes to WhatsApp when you send it."])}</p>
-  <button class="button" type="submit">${t(["افتح في واتساب", "Open in WhatsApp"])}</button>
+  ${onServer
+    ? html`${field("phone", ["الهاتف", "Phone"], 'type="tel" dir="ltr" autocomplete="tel" maxlength="40"')}
+  ${field("email", ["البريد الإلكتروني", "Email"], 'type="email" dir="ltr" autocomplete="email" maxlength="160"')}
+  <label class="tick"><input type="checkbox" name="consent" value="yes" required><span>${t(["أوافق على حفظ بياناتي للرد على طلبي، ويمكنني طلب حذفها في أي وقت.", "I agree that my details are stored to answer my request. I can ask for deletion at any time."])}</span></label>
+  <button class="button" type="submit">${t(["إرسال", "Send"])}</button>`
+    : html`<p class="note">${t(["لا يحفظ هذا الموقع ما تكتبه. الرسالة تذهب إلى واتساب فقط عند إرسالك لها.", "This website does not store what you write. The message only goes to WhatsApp when you send it."])}</p>
+  <button class="button" type="submit">${t(["افتح في واتساب", "Open in WhatsApp"])}</button>`}
 </form>
 <div class="prose">
   <h2>${t(["بيانات التواصل", "Contact details"])}</h2>
@@ -329,7 +347,12 @@ function contactPage(page) {
 
 function privacyPage(page) {
   const { t } = page;
-  const parts = [
+  const onServer = options.enquiries === "server";
+  const parts = onServer ? [
+    [["ما الذي نجمعه", "What we collect"], ["ما تكتبه في نموذج التواصل فقط: الاسم ووسيلة التواصل ونص الطلب. لا نستخدم أدوات تتبع أو إحصاءات، ولا نحفظ عنوان الإنترنت الخاص بك مع الطلب.", "Only what you write in the contact form: your name, contact details and request. We use no trackers or analytics, and we do not store your IP address with the request."]],
+    [["لماذا ومن يراه", "Why, and who sees it"], ["للرد على طلبك فقط. لا يراه إلا موظفو المؤسسة المخوّلون.", "Only to answer your request. Only authorised staff can see it."]],
+    [["حذف بياناتك", "Deleting your data"], [`راسلنا على ${company.email} ونحذف طلبك نهائياً.`, `Write to ${company.email} and we will permanently delete your request.`]],
+  ] : [
     [["ما الذي نجمعه", "What we collect"], ["لا يستخدم هذا الموقع ملفات تعريف الارتباط ولا أدوات تتبع أو إحصاءات، ولا يحفظ ما تكتبه في نموذج التواصل.", "This website uses no cookies, no trackers and no analytics, and it does not store what you write in the contact form."]],
     [["نموذج التواصل", "The contact form"], ["عند الضغط على الزر تُفتح رسالتك في واتساب. لا تصلنا إلا إذا أرسلتها أنت، وتخضع بعدها لسياسة خصوصية واتساب.", "When you press the button, your message opens in WhatsApp. It reaches us only if you send it, and WhatsApp's own privacy policy then applies."]],
     [["الاستضافة", "Hosting"], ["تستضيف هذا الموقع خدمة GitHub Pages، وقد تسجل عنوان الإنترنت الخاص بك لأغراض أمنية.", "This website is hosted on GitHub Pages, which may log your IP address for security purposes."]],
@@ -342,8 +365,12 @@ function privacyPage(page) {
   };
 }
 
-/** Every page of the site: [path, HTML]. */
-export function allPages() {
+/**
+ * Every page of the site. `list` is the projects to show, `buildOptions.enquiries` says where the
+ * contact form goes: "whatsapp" (default, works on static hosting) or "server" (server/app.mjs).
+ */
+export function allPages(list = contentProjects, buildOptions = { enquiries: "whatsapp" }) {
+  load(list, buildOptions);
   const routes = [
     ["", home],
     ["about", aboutPage],
