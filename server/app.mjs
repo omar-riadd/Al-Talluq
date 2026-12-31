@@ -6,9 +6,10 @@ import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "../build.mjs";
 import { services } from "../content/company.mjs";
-import { clients, projects as contentProjects, regions } from "../content/projects.mjs";
-import { allow, audit, publishedProjects, transaction } from "./db.mjs";
-import * as views from "./views.mjs";
+import { clients as contentClients, projects as contentProjects, regions } from "../content/projects.mjs";
+import { allow, audit, clientNames, projectPhotos, publishedProjects, seedClients, transaction } from "./db.mjs";
+import { BadPhoto, cleanJpeg } from "./photos.mjs";
+import { formResult, VIEWS } from "./views.mjs";
 import {
   checkPassword,
   csvCell,
@@ -29,7 +30,10 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const MINUTE = 60_000;
 const SESSION_MS = 8 * 60 * MINUTE;
 const MAX_BODY = 32 * 1024;
+const MAX_UPLOAD = 3 * 1024 * 1024;
+const MAX_PHOTOS = 40;
 const COOKIE = "__Host-session";
+const LANGUAGE = "__Host-lang";
 const TYPES = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -69,9 +73,11 @@ const extras = Object.fromEntries(
  * @param options.secretKey   32 bytes that encrypt the 2FA secrets
  * @param options.origin      public address, e.g. https://example.com
  * @param options.proxyHeader header with the visitor's address, set by a trusted proxy (optional)
+ * @param options.jobs        email alerts and backups, see jobs.mjs (optional)
  */
-export function createApp({ db, dataDir, secretKey, origin, proxyHeader = null, now = Date.now, log = console.error }) {
+export function createApp({ db, dataDir, secretKey, origin, proxyHeader = null, jobs = null, now = Date.now, log = console.error }) {
   const q = (sql) => db.prepare(sql);
+  seedClients(db, contentClients);
   const sites = join(dataDir, "site");
   const erasedFile = join(dataDir, "erased.txt");
   let siteDir = null;
@@ -83,7 +89,14 @@ export function createApp({ db, dataDir, secretKey, origin, proxyHeader = null, 
     const next = join(sites, `${now()}-${randomBytes(3).toString("hex")}`);
     mkdirSync(next, { recursive: true });
     try {
-      buildSite({ out: next, projects: publishedProjects(db, extras), enquiries: "server", copyAssets: false });
+      buildSite({
+        out: next,
+        projects: publishedProjects(db, extras),
+        clients: clientNames(db),
+        privateClients: q("SELECT id FROM clients WHERE government = 0").all().map((c) => c.id),
+        enquiries: "server",
+        copyAssets: false,
+      });
     } catch (error) {
       rmSync(next, { recursive: true, force: true });
       throw error;
@@ -109,22 +122,45 @@ export function createApp({ db, dataDir, secretKey, origin, proxyHeader = null, 
     }
   }
 
-  async function readForm(req) {
-    if (!/^application\/x-www-form-urlencoded\b/i.test(req.headers["content-type"] ?? "")) {
-      throw new Stop(415, "Unsupported form type.");
-    }
+  const cleanText = (value) => value.replaceAll("\0", "").replaceAll("\r\n", "\n").trim();
+  /** Fields that were not sent read as "". */
+  const formOf = (fields) => new Proxy(fields, { get: (target, key) => (Object.hasOwn(target, key) ? target[key] : "") });
+
+  async function readBody(req, limit, tooLarge) {
     const chunks = [];
     let size = 0;
     for await (const chunk of req) {
       size += chunk.length;
-      if (size > MAX_BODY) throw new Stop(413, "The form is too large.", { connection: "close" });
+      if (size > limit) throw new Stop(413, tooLarge, { connection: "close" });
       chunks.push(chunk);
     }
-    const form = {};
-    for (const [key, value] of new URLSearchParams(Buffer.concat(chunks).toString("utf8"))) {
-      form[key] = value.replaceAll("\0", "").replaceAll("\r\n", "\n").trim();
+    return Buffer.concat(chunks);
+  }
+
+  async function readForm(req) {
+    if (!/^application\/x-www-form-urlencoded\b/i.test(req.headers["content-type"] ?? "")) {
+      throw new Stop(415, "Unsupported form type.");
     }
-    return new Proxy(form, { get: (target, key) => (Object.hasOwn(target, key) ? target[key] : "") });
+    const body = await readBody(req, MAX_BODY, "The form is too large.");
+    const form = {};
+    for (const [key, value] of new URLSearchParams(body.toString("utf8"))) form[key] = cleanText(value);
+    return formOf(form);
+  }
+
+  /** A form with files. Files become Buffers. Only called for signed-in users. */
+  async function readUpload(req) {
+    const type = req.headers["content-type"] ?? "";
+    if (!/^multipart\/form-data;/i.test(type)) throw new Stop(415, "Unsupported form type.");
+    const body = await readBody(req, MAX_UPLOAD, "The photo is too large.");
+    let data;
+    try {
+      data = await new Response(body, { headers: { "content-type": type } }).formData();
+    } catch {
+      throw new Stop(400, "This is not a photo the website can use.");
+    }
+    const form = {};
+    for (const [key, value] of data) form[key] = typeof value === "string" ? cleanText(value) : Buffer.from(await value.arrayBuffer());
+    return formOf(form);
   }
 
   // -------------------------------------------------------------- sessions
@@ -136,6 +172,9 @@ export function createApp({ db, dataDir, secretKey, origin, proxyHeader = null, 
         return [part.slice(0, at).trim(), part.slice(at + 1).trim()];
       }),
     );
+
+  /** The panel speaks Arabic unless this browser chose English. */
+  const viewsFor = (req) => VIEWS[cookies(req)[LANGUAGE] === "en" ? "en" : "ar"];
 
   function startSession(userId, stage) {
     const token = newToken();
@@ -211,7 +250,7 @@ export function createApp({ db, dataDir, secretKey, origin, proxyHeader = null, 
     if (form.email && !/^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(form.email)) problems.push(["البريد الإلكتروني غير صحيح.", "The email address is not valid."]);
     if (form.company.length > 160 || form.service.length > 160) problems.push(["أحد الحقول طويل جداً.", "One of the fields is too long."]);
     if (form.consent !== "yes") problems.push(["نحتاج موافقتك على حفظ بياناتك للرد عليك.", "We need your agreement to store your details."]);
-    if (problems.length) return { status: 400, body: views.formResult(lang, problems) };
+    if (problems.length) return { status: 400, body: formResult(lang, problems) };
 
     if (!allow(db, `inquiry:${visitor(req)}`, 5, 15 * MINUTE, now())) {
       throw new Stop(429, "Too many messages. Please try again in 15 minutes.", { "retry-after": "900" });
@@ -220,7 +259,8 @@ export function createApp({ db, dataDir, secretKey, origin, proxyHeader = null, 
       `INSERT INTO inquiries (id, created_at, lang, name, company, phone, email, service, message, consent_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(randomUUID(), now(), ["ar", "en"][lang], form.name, form.company || null, phone || null, form.email || null, form.service || null, form.text, now());
-    return { status: 201, body: views.formResult(lang, []) };
+    jobs?.tick(); // the visitor does not wait for the email
+    return { status: 201, body: formResult(lang, []) };
   }
 
   // -------------------------------------------------------------- signing in
@@ -237,7 +277,7 @@ export function createApp({ db, dataDir, secretKey, origin, proxyHeader = null, 
     const calm = !user || allow(db, `account:${user.id}`, 50, 15 * MINUTE, now());
     if (!user || !correct || !calm) {
       if (user) audit(db, user.id, "wrong password", null, now());
-      return { status: 401, body: views.login(true) };
+      return { status: 401, body: viewsFor(req).login(true) };
     }
     const stage = nextStage(user, false);
     if (stage === "full") throw new Error("unreachable: 2FA is always required");
@@ -275,7 +315,7 @@ export function createApp({ db, dataDir, secretKey, origin, proxyHeader = null, 
     };
     const problems = [];
     if (!["ongoing", "completed"].includes(p.status)) problems.push("Status is missing.");
-    if (!Object.hasOwn(clients, p.client)) problems.push("Choose a client from the list.");
+    if (!Object.hasOwn(clientNames(db), p.client)) problems.push("Choose a client from the list.");
     if (!services.some((s) => s.id === p.service)) problems.push("Choose a field from the list.");
     if (p.region !== null && !Object.hasOwn(regions, p.region)) problems.push("Choose a governorate from the list.");
     if (p.year !== null && !(Number.isInteger(p.year) && p.year >= 1990 && p.year <= 2100)) problems.push("The year must be between 1990 and 2100.");
@@ -287,13 +327,13 @@ export function createApp({ db, dataDir, secretKey, origin, proxyHeader = null, 
   }
 
   /** Saves, then rebuilds the public pages. If the build fails, the change is undone as well. */
-  function saveProject(session, id, form) {
+  function saveProject(v, session, id, form) {
     const { p, problems } = readProject(form);
     const isNew = id === null;
     const newId = isNew ? form.id : id;
     if (isNew && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(newId)) problems.push("The web address may only have small letters, digits and dashes.");
     if (isNew && q("SELECT 1 FROM projects WHERE id = ?").get(newId)) problems.push("This web address is already used by another project.");
-    if (problems.length) return { status: 400, body: views.projectForm(session, { ...p, id: newId, version: form.version }, isNew, problems) };
+    if (problems.length) return { status: 400, body: v.projectForm(session, { ...p, id: newId, version: form.version }, isNew, problems, clientNames(db), projectPhotos(db, newId)) };
 
     transaction(db, () => {
       if (isNew) {
@@ -313,6 +353,94 @@ export function createApp({ db, dataDir, secretKey, origin, proxyHeader = null, 
       publish();
     });
     throw go("/admin/projects");
+  }
+
+  // -------------------------------------------------------------- photos
+
+  const requireProject = (id) => {
+    if (!q("SELECT 1 FROM projects WHERE id = ?").get(id)) throw new Stop(404, "This project does not exist.");
+  };
+  /** A project whose real cover photo comes with the program does not need another one. */
+  const hasOwnCover = (id) => Boolean(extras[id]?.cover);
+
+  function addPhoto(session, projectId, form) {
+    requireProject(projectId);
+    for (const key of ["alt_ar", "alt_en"]) {
+      if (typeof form[key] !== "string" || form[key].length < 3 || form[key].length > 200) throw new Stop(400, "Describe the photo in Arabic and in English.");
+    }
+    if (form.real !== "yes") throw new Stop(400, "Confirm that these are real photos of this project.");
+    let large;
+    let small;
+    try {
+      [large, small] = [form.large, form.small].map((file) => cleanJpeg(Buffer.isBuffer(file) ? file : Buffer.alloc(0)));
+      const shape = (picture) => picture.width / picture.height;
+      if (small.width > 640 || small.width > large.width || Math.abs(shape(small) / shape(large) - 1) > 0.02) throw new BadPhoto("sizes do not match");
+    } catch (error) {
+      if (error instanceof BadPhoto) throw new Stop(400, "This is not a photo the website can use.");
+      throw error;
+    }
+    transaction(db, () => {
+      const { n, covers, next } = q("SELECT count(*) AS n, coalesce(sum(cover), 0) AS covers, coalesce(max(position), 0) + 1 AS next FROM photos WHERE project_id = ?").get(projectId);
+      if (n >= MAX_PHOTOS) throw new Stop(409, "This project already has 40 photos. Delete one first.");
+      const cover = covers === 0 && !hasOwnCover(projectId) ? 1 : 0;
+      q(
+        `INSERT INTO photos (id, project_id, position, cover, alt_ar, alt_en, width, height, small_width, large, small)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(randomBytes(12).toString("hex"), projectId, next, cover, form.alt_ar, form.alt_en, large.width, large.height, small.width, large.data, small.data);
+      audit(db, session.user_id, "added photo", projectId, now());
+      publish();
+    });
+  }
+
+  function changePhoto(session, projectId, photoId, action) {
+    if (!["cover", "delete"].includes(action)) throw new Stop(404, "Unknown action.");
+    transaction(db, () => {
+      if (!q("SELECT 1 FROM photos WHERE id = ? AND project_id = ?").get(photoId, projectId)) throw new Stop(404, "This photo does not exist.");
+      if (action === "cover") {
+        q("UPDATE photos SET cover = 0 WHERE project_id = ?").run(projectId);
+        q("UPDATE photos SET cover = 1 WHERE id = ?").run(photoId);
+      } else {
+        q("DELETE FROM photos WHERE id = ?").run(photoId);
+        const rest = projectPhotos(db, projectId);
+        if (rest.length && !rest[0].cover && !hasOwnCover(projectId)) q("UPDATE photos SET cover = 1 WHERE id = ?").run(rest[0].id);
+      }
+      audit(db, session.user_id, action === "cover" ? "changed main photo" : "deleted photo", projectId, now());
+      publish();
+    });
+  }
+
+  /** The website's own address for a photo. Photos of hidden projects do not exist for visitors. */
+  function sendPhoto(req, res, id, size) {
+    const row = q(`SELECT f.${size} AS data FROM photos f JOIN projects p ON p.id = f.project_id WHERE f.id = ? AND p.published = 1`).get(id);
+    if (!row) throw new Stop(404, "This photo does not exist.");
+    send(res, 200, Buffer.from(row.data), "image/jpeg", { "cache-control": "public, max-age=86400" });
+  }
+
+  // -------------------------------------------------------------- clients
+
+  function saveClient(session, id, form) {
+    if (id !== null && !q("SELECT 1 FROM clients WHERE id = ?").get(id)) throw new Stop(404, "This client does not exist.");
+    const c = { name_ar: form.name_ar, name_en: form.name_en, government: form.government === "yes" ? 1 : 0 };
+    if ([c.name_ar, c.name_en].some((name) => name.length < 2 || name.length > 200)) return { status: 400, problem: "Write the name in Arabic and in English.", typed: c };
+    if (q("SELECT 1 FROM clients WHERE (name_ar = :name_ar OR name_en = :name_en) AND id IS NOT :id").get({ name_ar: c.name_ar, name_en: c.name_en, id })) {
+      return { status: 409, problem: "This client is already in the list.", typed: c };
+    }
+    transaction(db, () => {
+      if (id === null) {
+        const base = c.name_en.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "client";
+        const taken = (name) => q("SELECT 1 FROM clients WHERE id = ?").get(name);
+        id = base;
+        for (let n = 2; taken(id); n += 1) id = `${base}-${n}`;
+        const { next } = q("SELECT coalesce(max(position), 0) + 1 AS next FROM clients").get();
+        q("INSERT INTO clients (id, position, name_ar, name_en, government) VALUES (:id, :next, :name_ar, :name_en, :government)").run({ ...c, id, next });
+        audit(db, session.user_id, "added client", id, now());
+      } else {
+        q("UPDATE clients SET name_ar = :name_ar, name_en = :name_en, government = :government WHERE id = :id").run({ ...c, id });
+        audit(db, session.user_id, "changed client", id, now());
+      }
+      publish();
+    });
+    throw go("/admin/clients");
   }
 
   // -------------------------------------------------------------- inquiries
@@ -376,7 +504,13 @@ export function createApp({ db, dataDir, secretKey, origin, proxyHeader = null, 
   async function admin(req, url) {
     const path = url.pathname;
     const post = req.method === "POST";
+    const views = viewsFor(req);
     if (post) requireSameOrigin(req);
+
+    const language = path.match(/^\/admin\/language\/(ar|en)$/)?.[1];
+    if (language && !post) {
+      throw new Stop(303, "", { location: "/admin", "set-cookie": `${LANGUAGE}=${language}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Strict` });
+    }
 
     if (path === "/admin/login") {
       return post ? login(await readForm(req), req) : { status: 200, body: views.login(false) };
@@ -445,9 +579,10 @@ export function createApp({ db, dataDir, secretKey, origin, proxyHeader = null, 
 
     // Everything below needs a finished sign-in
     const session = requireStage(req, "full");
-    const form = post ? await readForm(req) : null;
-    if (post) requireToken(session, form);
     const parts = path.split("/").slice(2);
+    const uploading = parts[0] === "projects" && parts[2] === "photos" && parts.length === 3;
+    const form = post ? await (uploading ? readUpload(req) : readForm(req)) : null;
+    if (post) requireToken(session, form);
 
     if (path === "/admin" && !post) {
       const count = (sql) => q(sql).get().n;
@@ -458,20 +593,43 @@ export function createApp({ db, dataDir, secretKey, origin, proxyHeader = null, 
           open: count("SELECT count(*) AS n FROM inquiries WHERE status = 'open'"),
           shown: count("SELECT count(*) AS n FROM projects WHERE published = 1"),
           hidden: count("SELECT count(*) AS n FROM projects WHERE published = 0"),
-        }),
+        }, jobs?.state() ?? { mail: { on: false }, backup: { on: false } }),
       };
     }
 
     if (parts[0] === "projects") {
-      if (parts.length === 1 && !post) return { status: 200, body: views.projectList(session, q("SELECT * FROM projects ORDER BY position, id").all()) };
+      if (parts.length === 1 && !post) return { status: 200, body: views.projectList(session, q("SELECT * FROM projects ORDER BY position, id").all(), clientNames(db)) };
       if (parts[1] === "new" && parts.length === 2) {
-        if (post) return saveProject(session, null, form);
-        return { status: 200, body: views.projectForm(session, { status: "completed", id: "" }, true, []) };
+        if (post) return saveProject(views, session, null, form);
+        return { status: 200, body: views.projectForm(session, { status: "completed", id: "" }, true, [], clientNames(db)) };
       }
       if (parts.length === 2) {
         const row = q("SELECT * FROM projects WHERE id = ?").get(parts[1]);
         if (!row) throw new Stop(404, "This project does not exist.");
-        return post ? saveProject(session, row.id, form) : { status: 200, body: views.projectForm(session, row, false, []) };
+        return post ? saveProject(views, session, row.id, form) : { status: 200, body: views.projectForm(session, row, false, [], clientNames(db), projectPhotos(db, row.id)) };
+      }
+      if (uploading && post) {
+        addPhoto(session, parts[1], form);
+        return { status: 201, body: "{}", type: "application/json" };
+      }
+      if (parts[2] === "photos" && parts.length === 5 && post) {
+        changePhoto(session, parts[1], parts[3], parts[4]);
+        throw go(`/admin/projects/${parts[1]}`);
+      }
+    }
+
+    if (parts[0] === "photos" && parts.length === 2 && !post) {
+      const row = q("SELECT small FROM photos WHERE id = ?").get(parts[1]);
+      if (!row) throw new Stop(404, "This photo does not exist.");
+      return { status: 200, body: Buffer.from(row.small), type: "image/jpeg" };
+    }
+
+    if (parts[0] === "clients") {
+      const rows = () => q("SELECT * FROM clients ORDER BY position, id").all();
+      if (parts.length === 1 && !post) return { status: 200, body: views.clientList(session, rows()) };
+      if (parts.length <= 2 && post) {
+        const { status, problem, typed } = saveClient(session, parts[1] ?? null, form);
+        return { status, body: views.clientList(session, rows(), problem, parts[1] ? undefined : typed) };
       }
     }
 
@@ -545,7 +703,7 @@ export function createApp({ db, dataDir, secretKey, origin, proxyHeader = null, 
     }
     if (/[\0\\:]|\/\./.test(path)) return null;
     const places = path.startsWith("/assets/")
-      ? [[join(root, "assets"), path.slice(8)], ...(["/assets/site.css", "/assets/site.js", "/assets/admin.css"].includes(path) ? [[join(root, "src"), path.slice(8)]] : [])]
+      ? [[join(root, "assets"), path.slice(8)], ...(["/assets/site.css", "/assets/site.js", "/assets/admin.css", "/assets/admin.js"].includes(path) ? [[join(root, "src"), path.slice(8)]] : [])]
       : [[siteDir, path.slice(1)]];
     for (const [base, rest] of places) {
       let file = resolve(base, rest);
@@ -573,6 +731,7 @@ export function createApp({ db, dataDir, secretKey, origin, proxyHeader = null, 
   // -------------------------------------------------------------- the handler
 
   async function handle(req, res) {
+    let speak = viewsFor(req);
     res.setHeader("content-security-policy", CSP);
     res.setHeader("strict-transport-security", "max-age=31536000");
     res.setHeader("x-content-type-options", "nosniff");
@@ -593,7 +752,9 @@ export function createApp({ db, dataDir, secretKey, origin, proxyHeader = null, 
       if (url.pathname === "/api/inquiries") {
         if (req.method !== "POST") throw new Stop(405, "Method not allowed.", { allow: "POST" });
         requireSameOrigin(req);
-        const { status, body } = receiveInquiry(await readForm(req), req);
+        const form = await readForm(req);
+        speak = VIEWS[form.lang === "en" ? "en" : "ar"];
+        const { status, body } = receiveInquiry(form, req);
         return send(res, status, body, TYPES[".html"], { "cache-control": "no-store" });
       }
       if (isAdmin) {
@@ -603,24 +764,29 @@ export function createApp({ db, dataDir, secretKey, origin, proxyHeader = null, 
         return send(res, status, body, type, headers);
       }
       if (req.method === "POST") throw new Stop(405, "Method not allowed.", { allow: "GET, HEAD" });
+      const photo = url.pathname.match(/^\/photos\/([0-9a-f]{24})-(small|large)\.jpg$/);
+      if (photo) return sendPhoto(req, res, photo[1], photo[2]);
       const found = findFile(url.pathname);
       if (found?.redirect) throw new Stop(301, "", { location: found.redirect });
       if (found) return sendFile(req, res, found.file);
       return sendFile(req, res, join(siteDir, "404.html"), 404);
     } catch (error) {
       if (res.headersSent) return res.destroy();
-      if (error instanceof Stop) {
-        return send(res, error.status, error.message ? views.problem(error.message) : "", TYPES[".html"], error.headers);
-      }
+      const asJson = req.headers.accept === "application/json";
+      const explain = (status, message, headers) =>
+        asJson
+          ? send(res, status, JSON.stringify({ problem: speak.say(message) }), "application/json", headers)
+          : send(res, status, message ? speak.problem(message) : "", TYPES[".html"], headers);
+      if (error instanceof Stop) return explain(error.status, error.message, error.headers);
       if (error.code === "ECONNRESET") return res.destroy();
       const id = randomBytes(4).toString("hex");
       log(`[${id}] ${req.method} ${req.url.split("?")[0]}: ${error.stack}`);
-      return send(res, 500, views.problem(`Something went wrong on our side. Reference: ${id}`), TYPES[".html"], {});
+      return explain(500, `Something went wrong on our side. Reference: ${id}`, {});
     }
   }
 
   function send(res, status, body, type, headers) {
-    const data = Buffer.from(String(body));
+    const data = Buffer.isBuffer(body) ? body : Buffer.from(String(body));
     res.writeHead(status, { "content-type": type, "content-length": data.length, ...headers });
     res.end(res.req.method === "HEAD" ? undefined : data);
   }
@@ -629,7 +795,7 @@ export function createApp({ db, dataDir, secretKey, origin, proxyHeader = null, 
   const server = http.createServer({ requestTimeout: 15_000, headersTimeout: 10_000, maxHeaderSize: 16_384 }, handle);
   server.keepAliveTimeout = 5_000;
   server.maxRequestsPerSocket = 1000;
-  return { server, publish, siteDir: () => siteDir, erasedFile };
+  return { server, publish, siteDir: () => siteDir, erasedFile, jobs };
 }
 
 /** Reads the 2FA encryption key, or makes one on first start. */
