@@ -61,6 +61,30 @@ export const MIGRATIONS = [
      BEGIN SELECT RAISE(ABORT, 'the audit log cannot be changed'); END;
    CREATE TRIGGER audit_no_delete BEFORE DELETE ON audit
      BEGIN SELECT RAISE(ABORT, 'the audit log cannot be deleted'); END;`,
+
+  // 2: clients and photos managed in the panel, email alerts, state of background jobs
+  `CREATE TABLE clients (
+     id TEXT PRIMARY KEY CHECK (id GLOB '[a-z0-9]*' AND id NOT GLOB '*[^a-z0-9-]*' AND length(id) <= 80),
+     position INTEGER NOT NULL,
+     name_ar TEXT NOT NULL UNIQUE CHECK (length(name_ar) BETWEEN 2 AND 200),
+     name_en TEXT NOT NULL UNIQUE COLLATE NOCASE CHECK (length(name_en) BETWEEN 2 AND 200),
+     government INTEGER NOT NULL DEFAULT 1 CHECK (government IN (0, 1))
+   ) STRICT;
+   CREATE TABLE photos (
+     id TEXT PRIMARY KEY CHECK (length(id) = 24 AND id NOT GLOB '*[^0-9a-f]*'),
+     project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+     position INTEGER NOT NULL,
+     cover INTEGER NOT NULL DEFAULT 0 CHECK (cover IN (0, 1)),
+     alt_ar TEXT NOT NULL CHECK (length(alt_ar) BETWEEN 3 AND 200),
+     alt_en TEXT NOT NULL CHECK (length(alt_en) BETWEEN 3 AND 200),
+     width INTEGER NOT NULL, height INTEGER NOT NULL, small_width INTEGER NOT NULL,
+     large BLOB NOT NULL, small BLOB NOT NULL
+   ) STRICT;
+   CREATE INDEX photos_project ON photos(project_id, position);
+   CREATE UNIQUE INDEX photos_one_cover ON photos(project_id) WHERE cover = 1;
+   ALTER TABLE inquiries ADD COLUMN notified_at INTEGER;
+   UPDATE inquiries SET notified_at = created_at;
+   CREATE TABLE jobs (name TEXT PRIMARY KEY, ok_at INTEGER, failed_at INTEGER) STRICT;`,
 ];
 
 export function openDatabase(path) {
@@ -150,6 +174,24 @@ export function seedProjects(db, projects) {
   });
 }
 
+/** Adds the clients of the content files that the database does not have yet. */
+export function seedClients(db, clients) {
+  const insert = db.prepare("INSERT INTO clients (id, position, name_ar, name_en) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING");
+  transaction(db, () => Object.entries(clients).forEach(([id, [ar, en]], i) => insert.run(id, i, ar, en)));
+}
+
+/** All clients in the shape the templates use: id -> [Arabic, English]. */
+export function clientNames(db) {
+  return Object.fromEntries(db.prepare("SELECT id, name_ar, name_en FROM clients ORDER BY position, id").all().map((c) => [c.id, [c.name_ar, c.name_en]]));
+}
+
+/** What the pages need to know about a project's photos. The pictures themselves stay in the database. */
+export function projectPhotos(db, projectId) {
+  return db
+    .prepare("SELECT id, project_id, cover, alt_ar, alt_en, width, height, small_width FROM photos WHERE project_id = ? ORDER BY cover DESC, position, id")
+    .all(projectId);
+}
+
 const pair = (ar, en) => (ar === null ? undefined : [ar, en]);
 
 /** Published projects in the shape the page templates use. `extras` holds photos and site diaries. */
@@ -168,5 +210,8 @@ export function publishedProjects(db, extras = {}) {
       title: [row.title_ar, row.title_en],
       place: pair(row.place_ar, row.place_en),
       scope: pair(row.scope_ar, row.scope_en),
+      uploads: projectPhotos(db, row.id).map((f) => ({
+        id: f.id, cover: f.cover === 1, alt: [f.alt_ar, f.alt_en], width: f.width, height: f.height, smallWidth: f.small_width,
+      })),
     }));
 }
