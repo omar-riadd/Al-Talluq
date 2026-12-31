@@ -117,7 +117,8 @@ describe("privacy and security", () => {
     for (const { name, html: page } of pages) {
       const words = visible(page);
       assert.doesNotMatch(words, /ر\.ع|ريال|\bOMR\b|\bRO\s?\d|\brials?\b/i, `${name}: contract value`);
-      for (const mail of words.match(/[\w.+-]+@[\w-]+\.\w+/g) ?? []) assert.equal(mail, company.email);
+      const allowedEmails = new Set([company.email, company.itSpecialist.email]);
+      for (const mail of words.match(/[\w.+-]+@[\w-]+\.\w+/g) ?? []) assert.ok(allowedEmails.has(mail), `${name}: unexpected email ${mail}`);
       for (const phone of words.match(/(?:\+?968[\s-]?)?\b(?:[79]\d|2[2-6])\d{2}[\s-]?\d{4}\b/g) ?? []) {
         assert.equal(phone.replace(/\D/g, ""), company.phone.replace(/\D/g, ""), name);
       }

@@ -92,6 +92,7 @@ function footer(page) {
       <li><a href="${link("privacy")}">${t(["الخصوصية", "Privacy"])}</a></li>
     </ul>
   </div>
+  <div class="foot-credit"><div class="wrap">${t(company.itSpecialist.role)}: ${t(company.itSpecialist.name)} · <a href="mailto:${company.itSpecialist.email}" dir="ltr">${company.itSpecialist.email}</a></div></div>
 </footer>`;
 }
 

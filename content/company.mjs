@@ -22,6 +22,11 @@ export const company = {
     "Muscat Business Centre, Mezzanine Floor, Al Markaz Al Tijari St, Salalah, Dhofar",
   ],
   map: "https://maps.google.com/?q=17.02260,54.09309",
+  itSpecialist: {
+    role: ["أخصائي تقنية المعلومات", "IT Specialist"],
+    name: ["عمر رياض", "Omar Riad"],
+    email: "omar.riadd@gmail.com",
+  },
 };
 
 export const about = {
