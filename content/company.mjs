@@ -14,7 +14,7 @@ export const company = {
   cr: "1066362",
   vat: "OM1100181500",
   phone: "+968 9224 4228",
-  email: "altalluqgoldentraed@gmail.com",
+  email: "altalluqgoldentrad@gmail.com",
   poBox: "98",
   postalCode: "215",
   address: [
