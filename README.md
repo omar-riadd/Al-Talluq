@@ -22,7 +22,7 @@ Plain Node.js 24. **No npm packages, no build tools, no database to install.**
 
 ```bash
 node --version       # needs 24 or newer
-npm test             # 80 tests, about 10 seconds
+npm test             # 105 tests, about 10 seconds
 node build.mjs       # writes the static site to dist/
 ADMIN_EMAIL=you@example.com npm start    # site and admin panel on http://localhost:8080
 ```
@@ -79,14 +79,17 @@ Design decisions worth knowing before you change something:
 | `src/layout.mjs` | Shared page frame, header, footer, photo helpers, content policy |
 | `src/cover.mjs` | The opening screen of the home page |
 | `src/html.mjs`, `src/text.mjs` | Escaping template tag; shared labels and Arabic plurals |
-| `src/site.css`, `src/site.js`, `src/admin.css` | Styles and the browser script |
+| `src/site.css`, `src/site.js` | Website styles and browser script |
+| `src/admin.css`, `src/admin.js` | Panel styles; makes photos smaller before upload |
 | `server/main.mjs` | Start command and settings |
 | `server/app.mjs` | Routes, sign-in, publishing, file serving |
 | `server/db.mjs` | Migrations, transactions, limits, audit log |
 | `server/security.mjs` | Passwords, 2FA codes, encryption, visitor keys, CSV escaping |
-| `server/views.mjs` | Admin panel HTML |
+| `server/views.mjs`, `server/arabic.mjs` | Admin panel HTML, and its Arabic texts |
+| `server/photos.mjs` | Checks uploaded photos and removes hidden data |
+| `server/mail.mjs`, `server/jobs.mjs` | Encrypted SMTP client; email alerts and daily backups |
 | `server/backup.mjs` | Encrypted backup and restore |
-| `tests/` | Four test suites and the sabotage check |
+| `tests/` | Five test suites and the sabotage check |
 | `tools/` | Publishing script and picture preparation (Python with Pillow) |
 | `docs/` | **Generated.** The published static site. Never edit it by hand |
 | `dist/`, `data/` | Local build output and server data. Both are ignored by git |
@@ -112,8 +115,11 @@ the approved list changes.
 **Change a text or phone number:** `content/company.mjs`. **Add a page:** write a function in
 `src/pages.mjs` and add it to the routes in `allPages`. **Change the domain:** `site.config.mjs`.
 
+**Add a text to the panel:** write it in English in the code and add its Arabic to
+`server/arabic.mjs`. A test fails if you forget.
+
 > Once the server has a database, it no longer reads project texts from `content/`. Edit those in the
-> panel. Photos and site diaries always come from `content/` and `assets/`.
+> panel. Site diaries always come from `content/` and `assets/`. Photos can come from both places.
 
 ## Publishing the static site
 
@@ -139,7 +145,29 @@ Search engines are blocked until the client approves the texts. To open the site
 | `PORT` | `8080` | Listens on `127.0.0.1` only, so put a proxy or tunnel in front |
 | `DATA_DIR` | `data/` | Database, encryption key and built pages. Never commit or share it |
 | `PROXY_HEADER` | none | Header with the visitor's address, such as `cf-connecting-ip` |
+| `BACKUP_DIR`, `BACKUP_PASSWORD` | none | An encrypted backup every day. Use a folder on another disk |
+| `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` | none | The mail account that sends alerts |
+| `SMTP_PORT` | `465` | `465` for direct TLS. Any other port must offer STARTTLS |
+| `NOTIFY_EMAIL` | none | Who gets the alerts. Separate several addresses with commas |
+| `MAIL_FROM` | `SMTP_USER` | Sender address, if it differs from the account name |
 
+Keep passwords in the service manager's settings or an environment file outside this folder, never in
+git.
+
+### The panel
+
+Arabic by default, with a switch to English on every page.
+
+- **Projects:** add, edit, show or hide. The public pages rebuild on every save.
+- **Photos:** up to 40 per project. The browser makes them smaller; the server checks them and removes
+  location and camera data. A real main photo replaces the AI illustration and its label.
+- **Clients:** add and rename. Only those marked as government bodies count in the home page figure.
+- **Messages:** status, notes, CSV export and permanent deletion.
+- **Users and log:** administrators only.
+- **Overview:** also shows whether email alerts and backups work.
+
+Alert emails say how many new messages there are and link to the panel. They never contain the
+visitor's details. At most one is sent every 5 minutes, and a failed one is tried again.
 For a real deployment:
 
 1. Put an HTTPS proxy or tunnel in front, and set `ORIGIN` to the public `https://` address.
@@ -148,17 +176,18 @@ For a real deployment:
 3. Keep `DATA_DIR` on a local disk, readable only by the account that runs the server.
 4. Run it under a service manager that restarts it. It closes cleanly on `SIGTERM`.
 5. Point monitoring at `GET /health`. It returns `200 ok` only when the database answers.
-6. Schedule backups and store them on another machine.
+6. Set `BACKUP_DIR` and `BACKUP_PASSWORD`, and copy that folder to another machine.
 
 ### Routes
 
 | Route | Access |
 |---|---|
 | `GET /ar/…`, `/en/…`, `/assets/…` | Public |
+| `GET /photos/<id>-small.jpg`, `-large.jpg` | Public, only for shown projects |
 | `GET /health` | Public |
 | `POST /api/inquiries` | Public, same origin only, 5 per visitor per 15 minutes |
 | `/admin/login`, `/admin/code`, `/admin/enrol`, `/admin/password` | Sign-in steps |
-| `/admin/projects`, `/admin/messages` | Editors and administrators |
+| `/admin/projects`, `/admin/clients`, `/admin/messages` | Editors and administrators |
 | `/admin/messages/export`, `/admin/messages/<id>/erase` | Administrators |
 | `/admin/users`, `/admin/log` | Administrators |
 
@@ -175,6 +204,8 @@ For a real deployment:
 | Script injection | Escaping by default, and a content policy with no inline code |
 | SQL injection | Prepared statements for every value |
 | Reading private files | Only the built pages and `assets/` are served, and only known file types |
+| Dangerous uploads | Signed-in users only, 3 MB limit. The server rebuilds each JPEG from its picture data and refuses anything else |
+| Stolen mail password | Sent only over TLS, after the mail server's certificate has been checked |
 | Leaked database | 2FA keys are encrypted with AES-256-GCM; the key is in `data/secret.key`, outside the database |
 | Hidden changes | The audit log refuses edits and deletions through database triggers |
 | Spreadsheet formulas | Exported cells that start like a formula are neutralised |
@@ -192,9 +223,12 @@ foreign keys and `STRICT` tables.
 | Table | Purpose |
 |---|---|
 | `projects` | Project texts. `version` stops two editors from overwriting each other |
+| `clients` | Client names in both languages |
+| `photos` | Uploaded photos in two sizes, with their descriptions |
 | `inquiries` | Contact messages with status and notes |
 | `users`, `sessions` | Accounts and sign-ins |
 | `limits` | Attempt counters |
+| `jobs` | When alerts and backups last worked or failed |
 | `audit` | Who did what and when. Can only grow |
 
 **Changing the structure:** add a new entry at the end of `MIGRATIONS` in `server/db.mjs`. Never edit
@@ -203,9 +237,13 @@ open a newer database.
 
 ## Backup and restore
 
+With `BACKUP_DIR` set, the server saves a copy every day, restores it once to prove that it works, and
+keeps the newest 14. By hand:
+
 ```bash
 export BACKUP_PASSWORD='at least 12 characters'
 node server/backup.mjs save data backups/today.bin
+node server/backup.mjs check backups/today.bin
 node server/backup.mjs restore backups/today.bin new-data data/erased.txt
 ```
 
@@ -229,12 +267,13 @@ node tests/sabotage.mjs                 # proves the tests notice broken protect
 | `site` | Links, both languages, alt texts, labels, no contract values or personal data |
 | `database` | Rules inside the database, upgrades, crashes, parallel writers, backup and restore |
 | `security` | Guessing, sessions, roles, forged forms, injection, file access, erasing |
+| `panel` | Arabic, photos, clients, email alerts, automatic backups, and attacks on them |
 | `engineering` | Publishing, editing conflicts, load, random input, slow visitors, restarts |
 
 The server tests start the real server on a free port with a temporary database, so nothing is mocked
 and your own `data/` is never touched.
 
-`sabotage.mjs` removes 35 protections one at a time in a temporary copy and expects a test to fail
+`sabotage.mjs` removes 48 protections one at a time in a temporary copy and expects a test to fail
 each time. If you change a protected line, update its entry there. If you add a protection, add an
 entry.
 
@@ -251,7 +290,9 @@ entry.
 ## Known limits
 
 - The server has not been deployed to a real host yet.
-- The panel edits project texts. Photos, site diaries, clients and services are changed in the code.
-- New messages appear in the panel only. No email is sent.
+- Site diaries, services and company texts are changed in the code, not in the panel.
+- Email alerts were tested against a test mail server, not yet with a real mail account.
+- The whole backup is held in memory while it is made. Keep the database under about 300 MB, which is
+  several hundred photos.
 - One server process per `DATA_DIR`. Attempt limits and published folders are not shared between machines.
 - Checked in Chromium only. Safari and Firefox still need a check on real devices.
