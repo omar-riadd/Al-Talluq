@@ -8,7 +8,7 @@ import { allPages } from "./src/pages.mjs";
 const root = fileURLToPath(new URL("./", import.meta.url));
 
 /** Writes the finished site to `out`. The server passes its own projects and options. */
-export function build({ out = join(root, "dist"), projects, enquiries = "whatsapp", copyAssets = true } = {}) {
+export function build({ out = join(root, "dist"), projects, clients, privateClients, enquiries = "whatsapp", copyAssets = true } = {}) {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   if (copyAssets) {
@@ -22,7 +22,7 @@ export function build({ out = join(root, "dist"), projects, enquiries = "whatsap
     }
   }
 
-  const pages = allPages(projects, { enquiries });
+  const pages = allPages(projects, { enquiries, clients, privateClients });
   for (const page of pages) {
     const folder = join(out, page.lang, page.path);
     mkdirSync(folder, { recursive: true });

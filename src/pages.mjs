@@ -1,5 +1,5 @@
 import { about, company, credentials, services } from "../content/company.mjs";
-import { clients, projects as contentProjects, regions } from "../content/projects.mjs";
+import { clients as contentClients, projects as contentProjects, regions } from "../content/projects.mjs";
 import { cover } from "./cover.mjs";
 import { html, raw } from "./html.mjs";
 import {
@@ -17,14 +17,16 @@ import { countProjects, formatDate, text } from "./text.mjs";
 const serviceById = Object.fromEntries(services.map((s) => [s.id, s]));
 
 // What the pages show. Set once at the start of every build by load().
-let projects, ongoing, completed, usedClients, usedRegions, years, options;
+let projects, ongoing, completed, clients, usedClients, governmentClients, usedRegions, years, options;
 
 function load(list, buildOptions) {
   options = buildOptions;
   projects = list;
   ongoing = list.filter((p) => p.status === "ongoing");
   completed = list.filter((p) => p.status === "completed");
+  clients = buildOptions.clients ?? contentClients;
   usedClients = Object.keys(clients).filter((id) => list.some((p) => p.client === id));
+  governmentClients = usedClients.filter((id) => !buildOptions.privateClients?.includes(id));
   usedRegions = Object.keys(regions).filter((id) => list.some((p) => p.region === id));
   years = [...new Set(list.map((p) => p.year).filter(Boolean))].sort((a, b) => b - a);
 }
@@ -38,9 +40,21 @@ ${eyebrow ? html`<p class="eyebrow">${eyebrow}</p>` : ""}
 
 const where = (page, p) => p.place?.[page.lang] ?? (p.region ? regions[p.region][page.lang] : null);
 
+/** A photo uploaded in the admin panel. The server sends these from its database. */
+function uploadedPhoto(page, f, { sizes, eager = false, alt = page.t(f.alt) }) {
+  const src = (size) => `${page.up}photos/${f.id}-${size}.jpg`;
+  return html`<img src="${src("small")}" srcset="${src("small")} ${f.smallWidth}w, ${src("large")} ${f.width}w" sizes="${sizes}" width="${f.width}" height="${f.height}" alt="${alt}"${raw(eager ? ' fetchpriority="high"' : ' loading="lazy"')} decoding="async">`;
+}
+
+const uploadButton = (page, f, sizes) => html`<a class="zoom" href="${page.up}photos/${f.id}-large.jpg" data-zoom>${uploadedPhoto(page, f, { sizes })}</a>`;
+const mainUpload = (p) => p.uploads?.find((f) => f.cover);
+/** Only then does a page need the note that explains the AI pictures. */
+const showsIllustration = (p) => !mainUpload(p) && !p.cover && hasIllustration(p.id);
+
 /** Real photo, labelled illustration, or line drawing: whichever the project has. */
 function projectPicture(page, p, sizes, eager = false) {
   const { t } = page;
+  if (mainUpload(p)) return uploadedPhoto(page, mainUpload(p), { sizes, eager });
   if (p.cover) return photo(page, p.cover, t(p.title), { sizes, eager });
   if (hasIllustration(p.id)) {
     const src = (w) => page.asset(`illustrations/${p.id}-${w}.webp`);
@@ -88,7 +102,7 @@ function home(page) {
   const stats = [
     [completed.length, ["مشروعاً منتهياً", "completed projects"]],
     [ongoing.length, ["قيد التنفيذ الآن", "under construction now"]],
-    [usedClients.length, ["جهة حكومية", "government clients"]],
+    [governmentClients.length, ["جهة حكومية", "government clients"]],
     [usedRegions.length, ["محافظات في السلطنة", "governorates in Oman"]],
   ];
   return {
@@ -103,7 +117,7 @@ ${ongoing.length ? html`<section class="block"><div class="wrap">
   <h2>${t(["نبني الآن", "Being built right now"])}</h2>
   ${ongoing.map(
     (p) => html`<article class="now">
-    <a class="now-photo" href="${link(`projects/${p.id}`)}" tabindex="-1" aria-hidden="true">${p.cover ? photo(page, p.homePhoto ?? p.cover, "", { sizes: "(min-width: 900px) 640px, 100vw" }) : drawing(p.service)}</a>
+    <a class="now-photo" href="${link(`projects/${p.id}`)}" tabindex="-1" aria-hidden="true">${mainUpload(p) ? uploadedPhoto(page, mainUpload(p), { sizes: "(min-width: 900px) 640px, 100vw", alt: "" }) : p.cover ? photo(page, p.homePhoto ?? p.cover, "", { sizes: "(min-width: 900px) 640px, 100vw" }) : drawing(p.service)}</a>
     <div>
       <p class="card-client">${t(clients[p.client])}</p>
       <h3><a href="${link(`projects/${p.id}`)}">${t(p.title)}</a></h3>
@@ -126,7 +140,7 @@ ${ongoing.length ? html`<section class="block"><div class="wrap">
 <section class="block"><div class="wrap">
   <div class="head-row"><h2>${t(["من أعمالنا المنتهية", "Completed work"])}</h2><a class="more" href="${link("projects")}">${t(text.allProjects)}</a></div>
   <ul class="cards">${featured.map((p) => projectCard(page, p))}</ul>
-  ${featured.some((p) => hasIllustration(p.id)) ? html`<p class="note">${t(text.illustrationNote)}</p>` : ""}
+  ${featured.some(showsIllustration) ? html`<p class="note">${t(text.illustrationNote)}</p>` : ""}
 </div></section>
 
 <section class="block tinted"><div class="wrap">
@@ -187,7 +201,7 @@ function servicePage(page, s) {
   <ul class="ticks wide">${s.items.map((i) => html`<li>${t(i)}</li>`)}</ul>
   <h2>${countProjects(lang, list.length)}</h2>
   <ul class="cards">${list.map((p) => projectCard(page, p))}</ul>
-  ${list.some((p) => hasIllustration(p.id)) ? html`<p class="note">${t(text.illustrationNote)}</p>` : ""}
+  ${list.some(showsIllustration) ? html`<p class="note">${t(text.illustrationNote)}</p>` : ""}
 </div></section>${callToAction(page)}`,
   };
 }
@@ -210,7 +224,7 @@ function projectsPage(page) {
   </form>
   <p class="result" role="status" data-one="${t(["مشروع واحد", "1 project"])}" data-two="${t(["مشروعان", "2 projects"])}" data-few="${t(["{n} مشاريع", "{n} projects"])}" data-many="${t(["{n} مشروعاً", "{n} projects"])}" data-none="${t(["لا توجد مشاريع بهذه الاختيارات. جرّب إزالة أحد الفلاتر.", "No projects match. Try removing a filter."])}">${countProjects(lang, projects.length)}</p>
   <ul class="cards">${projects.map((p) => projectCard(page, p, 2))}</ul>
-  ${projects.some((p) => hasIllustration(p.id)) ? html`<p class="note">${t(text.illustrationNote)}</p>` : ""}
+  ${projects.some(showsIllustration) ? html`<p class="note">${t(text.illustrationNote)}</p>` : ""}
 </div></section>${callToAction(page)}`,
   };
 }
@@ -233,6 +247,12 @@ function facts(page, p) {
 const photoButton = (page, name, alt, sizes) =>
   html`<a class="zoom" href="${largestPhoto(page, name)}" data-zoom>${photo(page, name, alt, { sizes })}</a>`;
 
+/** Photos added in the panel, shown under the project's details. */
+function morePhotos(page, list) {
+  if (!list?.length) return "";
+  return html`<section class="block"><div class="wrap"><h2>${page.t(["صور المشروع", "Project photos"])}</h2><div class="wall">${list.map((f) => uploadButton(page, f, "(min-width: 900px) 300px, 50vw"))}</div></div></section>`;
+}
+
 function projectPage(page, p) {
   const { t, lang } = page;
   const crumbs = html`<a href="${page.link("projects")}">${t(text.nav.projects)}</a>`;
@@ -250,7 +270,7 @@ function projectPage(page, p) {
 <ol class="diary">${p.steps.map((step) => html`<li>
   <div class="diary-head">${step.date ? html`<time datetime="${step.date}">${formatDate(lang, step.date)}</time>` : ""}<h3>${t(step.title)}</h3></div>
   <div class="diary-photos">${step.photos.map((name, i) => photoButton(page, name, `${t(step.title)}${step.photos.length > 1 ? ` (${i + 1})` : ""}`, "(min-width: 900px) 640px, 90vw"))}</div>
-</li>`)}</ol></div></section>${callToAction(page)}`,
+</li>`)}</ol></div></section>${morePhotos(page, p.uploads)}${callToAction(page)}`,
     };
   }
   const related = projects.filter((x) => x.service === p.service && x.id !== p.id).slice(0, 3);
@@ -261,8 +281,9 @@ function projectPage(page, p) {
     body: html`${banner(page, t(p.title), null, crumbs)}
 <section class="block"><div class="wrap two wide-first">
   <div><h2>${t(text.details)}</h2>${facts(page, p)}</div>
-  <div><div class="card-picture big">${picture}</div>${hasIllustration(p.id) ? html`<p class="note">${t(text.illustrationNote)}</p>` : ""}</div>
+  <div><div class="card-picture big">${picture}</div>${showsIllustration(p) ? html`<p class="note">${t(text.illustrationNote)}</p>` : ""}</div>
 </div></section>
+${morePhotos(page, p.uploads?.filter((f) => !f.cover))}
 <section class="block tinted"><div class="wrap"><h2>${t(["مشاريع من المجال نفسه", "More in this field"])}</h2><ul class="cards">${related.map((x) => projectCard(page, x))}</ul></div></section>${callToAction(page)}`,
   };
 }
@@ -271,7 +292,7 @@ function clientsPage(page) {
   const { t, lang } = page;
   return {
     title: t(text.nav.clients),
-    description: t(["الجهات الحكومية التي عملنا معها وتصنيفات المؤسسة.", "The government bodies we have worked for, and our classifications."]),
+    description: t(["الجهات التي عملنا معها وتصنيفات المؤسسة.", "The clients we have worked for, and our classifications."]),
     body: html`${banner(page, t(text.nav.clients), t(["الجهات التي أسندت إلينا أعمالاً، وعدد المشاريع لكل جهة.", "The bodies that awarded us work, and how many projects for each."]))}
 <section class="block"><div class="wrap"><table class="table"><thead><tr><th scope="col">${t(["الجهة", "Client"])}</th><th scope="col">${t(["المشاريع", "Projects"])}</th></tr></thead><tbody>
 ${usedClients
@@ -289,12 +310,15 @@ ${credentials.map(([field, grade, until]) => html`<tr><td>${t(field)}</td><td>${
 
 function galleryPage(page) {
   const { t } = page;
+  const uploaded = projects.filter((p) => p.uploads?.length);
   return {
     title: t(text.nav.gallery),
     description: t(["صور حقيقية من مواقع العمل الجارية.", "Real photos from our current sites."]),
-    body: html`${banner(page, t(text.nav.gallery), t(["صور حقيقية من موقعي العمل في سدح والخوض، التُقطت في ديسمبر 2026.", "Real photos from our two sites in Sadah and Al Khoudh, taken in December 2026."]))}
+    body: html`${banner(page, t(text.nav.gallery), t(uploaded.length ? ["صور حقيقية من مواقع مشاريعنا.", "Real photos from our project sites."] : ["صور حقيقية من موقعي العمل في سدح والخوض، التُقطت في ديسمبر 2026.", "Real photos from our two sites in Sadah and Al Khoudh, taken in December 2026."]))}
 ${ongoing.filter((p) => p.steps).map((p, i) => html`<section class="block${i % 2 ? " tinted" : ""}"><div class="wrap"><div class="head-row"><h2>${t(p.title)}</h2><a class="more" href="${page.link(`projects/${p.id}`)}">${t(text.details)}</a></div>
-<div class="wall">${p.steps.flatMap((s) => s.photos.map((name, j) => photoButton(page, name, `${t(s.title)}${s.photos.length > 1 ? ` (${j + 1})` : ""}`, "(min-width: 900px) 300px, 50vw")))}</div></div></section>`)}${callToAction(page)}`,
+<div class="wall">${p.steps.flatMap((s) => s.photos.map((name, j) => photoButton(page, name, `${t(s.title)}${s.photos.length > 1 ? ` (${j + 1})` : ""}`, "(min-width: 900px) 300px, 50vw")))}</div></div></section>`)}
+${uploaded.map((p) => html`<section class="block"><div class="wrap"><div class="head-row"><h2>${t(p.title)}</h2><a class="more" href="${page.link(`projects/${p.id}`)}">${t(text.details)}</a></div>
+<div class="wall">${p.uploads.map((f) => uploadButton(page, f, "(min-width: 900px) 300px, 50vw"))}</div></div></section>`)}${callToAction(page)}`,
   };
 }
 
