@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
+import { DatabaseSync } from "node:sqlite";
 import { Worker } from "node:worker_threads";
-import { projects } from "../content/projects.mjs";
+import { clients, projects } from "../content/projects.mjs";
 import { restoreBackup, saveBackup } from "../server/backup.mjs";
-import { allow, audit, migrate, MIGRATIONS, openDatabase, publishedProjects, seedProjects, transaction } from "../server/db.mjs";
+import { allow, audit, clientNames, migrate, MIGRATIONS, openDatabase, publishedProjects, seedClients, seedProjects, transaction } from "../server/db.mjs";
 import { loadSecretKey } from "../server/app.mjs";
 import { tempDir } from "./helpers.mjs";
 
@@ -20,7 +21,7 @@ describe("structure", () => {
     openDatabase(file).close();
     const db = openDatabase(file);
     const tables = db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name").all().map((t) => t.name);
-    assert.deepEqual(tables, ["audit", "inquiries", "limits", "projects", "sessions", "users"]);
+    assert.deepEqual(tables, ["audit", "clients", "inquiries", "jobs", "limits", "photos", "projects", "sessions", "users"]);
     assert.equal(db.prepare("PRAGMA user_version").get().user_version, MIGRATIONS.length);
     assert.equal(db.prepare("PRAGMA journal_mode").get().journal_mode, "wal");
     assert.equal(db.prepare("PRAGMA foreign_keys").get().foreign_keys, 1);
@@ -36,8 +37,23 @@ describe("structure", () => {
 
     const steps = [...MIGRATIONS, "SELECT 1", "CREATE TABLE half (id INTEGER); INSERT INTO nowhere VALUES (1)"];
     assert.throws(() => migrate(db, steps), /nowhere/);
-    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 2);
+    assert.equal(db.prepare("PRAGMA user_version").get().user_version, MIGRATIONS.length + 1);
     assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_schema WHERE name = 'half'").get().n, 0);
+  });
+
+  test("a database of the first version is upgraded with everything in it, and sends no old alerts", () => {
+    const db = new DatabaseSync(":memory:");
+    migrate(db, MIGRATIONS.slice(0, 1));
+    seedProjects(db, projects);
+    addInquiry(db, "old", "Early Visitor");
+    migrate(db);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM projects").get().n, 41);
+    const { name, notified_at: notified } = db.prepare("SELECT * FROM inquiries").get();
+    assert.equal(name, "Early Visitor");
+    assert.notEqual(notified, null);
+    seedClients(db, clients);
+    seedClients(db, clients);
+    assert.deepEqual(clientNames(db), clients);
   });
 
   test("an older program refuses a newer database", () => {

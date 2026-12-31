@@ -16,7 +16,7 @@ export function tempDir() {
   return { dir, remove: () => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) };
 }
 
-export async function startSite({ seed = projects } = {}) {
+export async function startSite({ seed = projects, jobs } = {}) {
   const { dir, remove } = tempDir();
   const db = openDatabase(join(dir, "site.db"));
   seedProjects(db, seed);
@@ -30,13 +30,14 @@ export async function startSite({ seed = projects } = {}) {
     proxyHeader: "x-visitor",
     now: () => Date.now() + clock.ahead,
     log: (text) => errors.push(text),
+    jobs: jobs?.({ db, dataDir: dir, now: () => Date.now() + clock.ahead, log: (text) => errors.push(text) }),
   });
   await new Promise((ready) => app.server.listen(0, "127.0.0.1", ready));
   const base = `http://127.0.0.1:${app.server.address().port}`;
 
   let nextAddress = 0;
   /** A browser: keeps its cookie, sends the headers a real one sends. */
-  function browser(address = `10.0.${nextAddress >> 8}.${nextAddress++ & 255}`) {
+  function browser(address = `10.0.${nextAddress >> 8}.${nextAddress++ & 255}`, lang = "en") {
     let cookie = "";
     const send = async (path, { method = "GET", form, headers = {}, body } = {}) => {
       const posting = method === "POST" || form !== undefined;
@@ -45,13 +46,13 @@ export async function startSite({ seed = projects } = {}) {
         redirect: "manual",
         headers: {
           "x-visitor": address,
-          ...(cookie ? { cookie } : {}),
+          cookie: [`__Host-lang=${lang}`, cookie].filter(Boolean).join("; "),
           ...(posting ? { origin: "https://site.test", "sec-fetch-site": "same-origin", "content-type": "application/x-www-form-urlencoded" } : {}),
           ...headers,
         },
         body: body ?? (form === undefined ? undefined : new URLSearchParams(form).toString()),
       });
-      for (const line of response.headers.getSetCookie()) cookie = line.split(";")[0];
+      for (const line of response.headers.getSetCookie()) if (line.startsWith("__Host-session")) cookie = line.split(";")[0];
       const text = await response.text();
       return { status: response.status, headers: response.headers, text, to: response.headers.get("location"), csrf: text.match(/name="csrf" value="([^"]+)"/)?.[1] };
     };
