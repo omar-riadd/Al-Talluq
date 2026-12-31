@@ -1,9 +1,11 @@
 // Encrypted backups.
 //   node server/backup.mjs save <data folder> <file>      writes an encrypted copy
 //   node server/backup.mjs restore <file> <new folder>    checks it and unpacks it
+//   node server/backup.mjs check <file>                   only checks that it can be restored
 // The password comes from the BACKUP_PASSWORD environment variable.
 import crypto from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
@@ -71,12 +73,23 @@ export function restoreBackup(file, dataDir, password, erasedFile = null) {
   return { erased };
 }
 
+/** Restores the copy into a private temporary folder and removes it again. Throws if anything is wrong. */
+export function checkBackup(file, password) {
+  const dir = mkdtempSync(join(tmpdir(), "talluq-check-"));
+  try {
+    restoreBackup(file, join(dir, "data"), password);
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [action, from, to] = process.argv.slice(2);
-  if (!["save", "restore"].includes(action) || !from || !to) {
-    console.error("Use: backup.mjs save <data folder> <file>  or  backup.mjs restore <file> <new folder> [erased.txt]");
+  if (!["save", "restore", "check"].includes(action) || !from || (!to && action !== "check")) {
+    console.error("Use: backup.mjs save <data folder> <file>  or  backup.mjs restore <file> <new folder> [erased.txt]  or  backup.mjs check <file>");
     process.exit(2);
   }
-  if (action === "save") saveBackup(from, to, process.env.BACKUP_PASSWORD);
+  if (action === "check") checkBackup(from, process.env.BACKUP_PASSWORD);
+  else if (action === "save") saveBackup(from, to, process.env.BACKUP_PASSWORD);
   else console.log(`Restored. Messages deleted again: ${restoreBackup(from, to, process.env.BACKUP_PASSWORD, process.argv[5]).erased}`);
 }
