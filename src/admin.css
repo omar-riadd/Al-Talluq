@@ -29,3 +29,18 @@
 .actions form { display: inline-block; margin: 0.15rem 0; margin-inline-end: 0.4rem; }
 .danger { padding-block-start: 1.5rem; border-block-start: 1px solid var(--line); display: grid; gap: 0.7rem; justify-items: start; }
 .danger h2 { font-size: 1.2rem; }
+.switch { font-weight: 600; }
+.small .switch { display: inline-block; padding-block: 0.4rem; }
+.jobs { max-width: 48rem; }
+.jobs .attention dd { color: #7d1b18; font-weight: 600; }
+.photos { padding-block-start: 2rem; border-block-start: 1px solid var(--line); display: grid; gap: 1.4rem; }
+.photo-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 1.4rem; }
+.photo-list li { display: grid; gap: 0.5rem; align-content: start; justify-items: start; }
+.photo-list img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--tint); }
+.photo-list button { min-height: 36px; padding-inline: 0.8rem; border: 1px solid var(--line); background: none; color: inherit; font: 600 0.85rem Alexandria, sans-serif; cursor: pointer; }
+.photo-list button:hover { border-color: var(--gold); }
+.button[disabled] { opacity: 0.6; cursor: progress; }
+.client-rows li { padding-block: 1.1rem; border-block-start: 1px solid var(--line); }
+.client-rows form { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 0.8rem 1.2rem; align-items: end; }
+.client-rows .tick { padding-block-end: 0.6rem; }
+@media (max-width: 820px) { .client-rows form { grid-template-columns: 1fr; } .client-rows .button { justify-self: start; } }
