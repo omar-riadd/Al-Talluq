@@ -16,6 +16,7 @@ const BREAKS = [
   ["control: database", A, [], ""],
   ["control: engineering", A, [], ""],
   ["control: site", A, [], ""],
+  ["control: panel", A, [], ""],
   ["login limit off", A, "allow(db, `login:${who}`, 10,", "allow(db, `login:${who}`, 1e9,"],
   ["account limit off", A, "allow(db, `account:${user.id}`, 50,", "allow(db, `account:${user.id}`, 1e9,"],
   ["code limit off", A, "allow(db, `code:${session.user_id}`, 5,", "allow(db, `code:${session.user_id}`, 1e9,"],
@@ -41,7 +42,7 @@ const BREAKS = [
   // Two checks guard the paths, so both have to go before a file can escape
   ["paths can climb out", A, ['if (/[\\0\\\\:]|\\/\\./.test(path)) return null;', "if (file !== resolve(base) && !file.startsWith(resolve(base) + sep)) continue;"], ""],
   ["errors show details", A, "Something went wrong on our side. Reference: ${id}", "${error.message}"],
-  ["form size unlimited", A, "if (size > MAX_BODY)", "if (false)"],
+  ["form size unlimited", A, "readBody(req, MAX_BODY,", "readBody(req, 1e12,"],
   ["message limit off", A, "allow(db, `inquiry:${visitor(req)}`, 5,", "allow(db, `inquiry:${visitor(req)}`, 1e9,"],
   ["stored without agreement", A, 'if (form.consent !== "yes")', "if (false)"],
   ["erased data stays on disk", D, "PRAGMA secure_delete = ON;", "PRAGMA secure_delete = OFF;"],
@@ -51,6 +52,19 @@ const BREAKS = [
   ["last save wins", A, "WHERE id = :id AND version = :version", "WHERE id = :id AND :version = :version"],
   ["hidden projects shown", D, "WHERE published = 1 ORDER", "ORDER"],
   ["damaged backups accepted", S, "decipher.setAuthTag(data.subarray(12, 28));\n  return Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]);", "decipher.setAuthTag(data.subarray(12, 28));\n  return decipher.update(data.subarray(28));"],
+  ["photo keeps location data", "server/photos.mjs", "if (KEEP.has(marker)) parts.push", "if (true) parts.push"],
+  ["text hidden after a photo is kept", "server/photos.mjs", "parts.push(Buffer.from([0xff, 0xd9]));", "parts.push(input.subarray(at));"],
+  ["any size of photo accepted", "server/photos.mjs", "frame.width > 1600 || ", ""],
+  ["photos of hidden projects public", A, "WHERE f.id = ? AND p.published = 1", "WHERE f.id = ?"],
+  ["upload size unlimited", A, "readBody(req, MAX_UPLOAD,", "readBody(req, 1e12,"],
+  ["more than 40 photos", A, "if (n >= MAX_PHOTOS)", "if (false)"],
+  ["photo changed through another project", A, "WHERE id = ? AND project_id = ?\").get(photoId, projectId)", "WHERE id = ?\").get(photoId)"],
+  ["mail password sent without encryption", "server/mail.mjs", "if (!/^250[- ]STARTTLS\\s*$/im.test(greeting.text)) throw new Error(\"The mail server offers no encryption. Nothing was sent.\");", "if (!/^250[- ]STARTTLS\\s*$/im.test(greeting.text)) { await say(`AUTH PLAIN ${base64(`\\0${user}\\0${password}`)}`, 235, \"x\"); throw new Error(\"no encryption\"); }"],
+  ["mail server certificate not checked", "server/mail.mjs", 'minVersion: "TLSv1.2" }', 'minVersion: "TLSv1.2", rejectUnauthorized: false }'],
+  ["early mail answers trusted", "server/mail.mjs", "if (answers.leftover())", "if (false)"],
+  ["an email for every message", "server/jobs.mjs", "if (okAt && now() - okAt < 5 * MINUTE) return false;", ""],
+  ["other files deleted with old backups", "server/jobs.mjs", ".filter((f) => BACKUP_NAME.test(f))", ""],
+  ["private client counted as government", "src/pages.mjs", "usedClients.filter((id) => !buildOptions.privateClients?.includes(id))", "usedClients"],
   ["AI label missing", "src/pages.mjs", '<span class="tag-illustration">${t(text.illustration)}</span>', ""],
 ];
 
@@ -59,12 +73,14 @@ const SUITES = {
   "control: database": "database",
   "control: engineering": "engineering",
   "control: site": "site",
+  "control: panel": "panel",
   "audit log can be edited": "database",
   "changes half saved": "database",
   "damaged backups accepted": "database",
   "hidden projects shown": "database",
   "last save wins": "engineering",
   "AI label missing": "site",
+  ...Object.fromEntries(BREAKS.slice(BREAKS.findIndex(([name]) => name === "photo keeps location data"), -1).map(([name]) => [name, "panel"])),
 };
 const LIMIT = 45_000;
 
