@@ -15,11 +15,6 @@ export const text = {
   otherLanguage: ["English", "العربية"],
   otherLanguageLabel: ["View this page in English", "عرض هذه الصفحة بالعربية"],
   status: { ongoing: ["قيد التنفيذ", "Under construction"], completed: ["منتهي", "Completed"] },
-  illustration: ["صورة توضيحية", "Illustration"],
-  illustrationNote: [
-    "الصور المعنونة «صورة توضيحية» مُولّدة بالذكاء الاصطناعي لتمثيل نوع العمل، وليست صوراً من المشروع نفسه.",
-    "Pictures marked “Illustration” are AI-generated to show the type of work. They are not photos of the project itself.",
-  ],
   details: ["تفاصيل المشروع", "Project details"],
   allProjects: ["كل المشاريع", "All projects"],
   quote: ["اطلب عرض سعر", "Request a quote"],

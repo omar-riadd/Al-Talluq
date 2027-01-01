@@ -116,16 +116,16 @@ describe("two languages", () => {
 });
 
 describe("photos", () => {
-  test("a real photo replaces the AI picture everywhere, and the AI label goes with it", async () => {
+  test("a real photo replaces the illustration everywhere", async () => {
     const id = "sur-fishing-port-walkway";
     const before = (await site.browser().send(`/en/projects/${id}/`)).text;
-    assert.match(before, /tag-illustration/);
+    assert.match(before, new RegExp(`illustrations/${id}-960\\.webp`));
     assert.equal((await upload(editor, id)).status, 201, "editors may add photos");
     const photo = newest(id);
     const page = (await site.browser().send(`/en/projects/${id}/`)).text;
     const main = page.slice(0, page.indexOf("More in this field"));
     assert.ok(main.includes(`photos/${photo.id}-large.jpg`) && main.includes('alt="Front of the building"'));
-    assert.doesNotMatch(main, /tag-illustration|AI-generated/);
+    assert.doesNotMatch(main, new RegExp(`illustrations/${id}-|tag-illustration|AI-generated`));
     for (const path of [`/ar/projects/${id}/`, "/ar/projects/", "/en/gallery/", "/ar/"]) {
       const { text } = await site.browser().send(path);
       assert.ok(text.includes(photo.id), path);
@@ -241,7 +241,7 @@ describe("photos", () => {
     }
   });
 
-  test("the main photo can be changed; deleting it brings back another, then the labelled AI picture", async () => {
+  test("the main photo can be changed; deleting it brings back another, then the illustration", async () => {
     const id = "western-roads-interlock";
     await upload(admin, id, { alt_en: "First photo" });
     const first = newest(id);
@@ -257,7 +257,7 @@ describe("photos", () => {
     assert.equal(main(), first.id);
     assert.equal((await raw(`/photos/${second.id}-large.jpg`)).status, 404);
     await act(first.id, "delete");
-    assert.match((await site.browser().send(`/en/projects/${id}/`)).text, /tag-illustration/);
+    assert.match((await site.browser().send(`/en/projects/${id}/`)).text, new RegExp(`illustrations/${id}-960\\.webp`));
   });
 
   test("a project keeps at most 40 photos, even when they arrive together", async () => {

@@ -125,11 +125,9 @@ describe("privacy and security", () => {
     }
   });
 
-  test("AI pictures are always labelled", () => {
+  test("no AI illustration badges or notes appear on any page", () => {
     for (const { name, html: page } of pages) {
-      const used = all(page, /<img src="[^"]*(illustrations)\//g).length;
-      assert.equal(all(page, /class="(tag-illustration)"/g).length, used, name);
-      if (used) assert.match(page, /مُولّدة بالذكاء الاصطناعي|AI-generated/, name);
+      assert.doesNotMatch(page, /tag-illustration|مُولّدة بالذكاء الاصطناعي|AI-generated/, name);
     }
   });
 

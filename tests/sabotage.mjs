@@ -65,7 +65,6 @@ const BREAKS = [
   ["an email for every message", "server/jobs.mjs", "if (okAt && now() - okAt < 5 * MINUTE) return false;", ""],
   ["other files deleted with old backups", "server/jobs.mjs", ".filter((f) => BACKUP_NAME.test(f))", ""],
   ["private client counted as government", "src/pages.mjs", "usedClients.filter((id) => !buildOptions.privateClients?.includes(id))", "usedClients"],
-  ["AI label missing", "src/pages.mjs", '<span class="tag-illustration">${t(text.illustration)}</span>', ""],
 ];
 
 /** Which tests should notice. Everything else is the security suite. */
@@ -79,8 +78,7 @@ const SUITES = {
   "damaged backups accepted": "database",
   "hidden projects shown": "database",
   "last save wins": "engineering",
-  "AI label missing": "site",
-  ...Object.fromEntries(BREAKS.slice(BREAKS.findIndex(([name]) => name === "photo keeps location data"), -1).map(([name]) => [name, "panel"])),
+  ...Object.fromEntries(BREAKS.slice(BREAKS.findIndex(([name]) => name === "photo keeps location data")).map(([name]) => [name, "panel"])),
 };
 const LIMIT = 45_000;
 

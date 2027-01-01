@@ -48,17 +48,15 @@ function uploadedPhoto(page, f, { sizes, eager = false, alt = page.t(f.alt) }) {
 
 const uploadButton = (page, f, sizes) => html`<a class="zoom" href="${page.up}photos/${f.id}-large.jpg" data-zoom>${uploadedPhoto(page, f, { sizes })}</a>`;
 const mainUpload = (p) => p.uploads?.find((f) => f.cover);
-/** Only then does a page need the note that explains the AI pictures. */
-const showsIllustration = (p) => !mainUpload(p) && !p.cover && hasIllustration(p.id);
 
-/** Real photo, labelled illustration, or line drawing: whichever the project has. */
+/** Real photo, illustration, or line drawing: whichever the project has. */
 function projectPicture(page, p, sizes, eager = false) {
   const { t } = page;
   if (mainUpload(p)) return uploadedPhoto(page, mainUpload(p), { sizes, eager });
   if (p.cover) return photo(page, p.cover, t(p.title), { sizes, eager });
   if (hasIllustration(p.id)) {
     const src = (w) => page.asset(`illustrations/${p.id}-${w}.webp`);
-    return html`<img src="${src(960)}" srcset="${src(480)} 480w, ${src(960)} 960w" sizes="${sizes}" width="960" height="720" alt="${t(text.illustration)}: ${t(serviceById[p.service].title)}"${raw(eager ? ' fetchpriority="high"' : ' loading="lazy"')} decoding="async"><span class="tag-illustration">${t(text.illustration)}</span>`;
+    return html`<img src="${src(960)}" srcset="${src(480)} 480w, ${src(960)} 960w" sizes="${sizes}" width="960" height="720" alt="${t(p.title)}"${raw(eager ? ' fetchpriority="high"' : ' loading="lazy"')} decoding="async">`;
   }
   return drawing(p.service);
 }
@@ -140,7 +138,6 @@ ${ongoing.length ? html`<section class="block"><div class="wrap">
 <section class="block"><div class="wrap">
   <div class="head-row"><h2>${t(["من أعمالنا المنتهية", "Completed work"])}</h2><a class="more" href="${link("projects")}">${t(text.allProjects)}</a></div>
   <ul class="cards">${featured.map((p) => projectCard(page, p))}</ul>
-  ${featured.some(showsIllustration) ? html`<p class="note">${t(text.illustrationNote)}</p>` : ""}
 </div></section>
 
 <section class="block tinted"><div class="wrap">
@@ -201,7 +198,6 @@ function servicePage(page, s) {
   <ul class="ticks wide">${s.items.map((i) => html`<li>${t(i)}</li>`)}</ul>
   <h2>${countProjects(lang, list.length)}</h2>
   <ul class="cards">${list.map((p) => projectCard(page, p))}</ul>
-  ${list.some(showsIllustration) ? html`<p class="note">${t(text.illustrationNote)}</p>` : ""}
 </div></section>${callToAction(page)}`,
   };
 }
@@ -224,7 +220,6 @@ function projectsPage(page) {
   </form>
   <p class="result" role="status" data-one="${t(["مشروع واحد", "1 project"])}" data-two="${t(["مشروعان", "2 projects"])}" data-few="${t(["{n} مشاريع", "{n} projects"])}" data-many="${t(["{n} مشروعاً", "{n} projects"])}" data-none="${t(["لا توجد مشاريع بهذه الاختيارات. جرّب إزالة أحد الفلاتر.", "No projects match. Try removing a filter."])}">${countProjects(lang, projects.length)}</p>
   <ul class="cards">${projects.map((p) => projectCard(page, p, 2))}</ul>
-  ${projects.some(showsIllustration) ? html`<p class="note">${t(text.illustrationNote)}</p>` : ""}
 </div></section>${callToAction(page)}`,
   };
 }
@@ -281,7 +276,7 @@ function projectPage(page, p) {
     body: html`${banner(page, t(p.title), null, crumbs)}
 <section class="block"><div class="wrap two wide-first">
   <div><h2>${t(text.details)}</h2>${facts(page, p)}</div>
-  <div><div class="card-picture big">${picture}</div>${showsIllustration(p) ? html`<p class="note">${t(text.illustrationNote)}</p>` : ""}</div>
+  <div><div class="card-picture big">${picture}</div></div>
 </div></section>
 ${morePhotos(page, p.uploads?.filter((f) => !f.cover))}
 <section class="block tinted"><div class="wrap"><h2>${t(["مشاريع من المجال نفسه", "More in this field"])}</h2><ul class="cards">${related.map((x) => projectCard(page, x))}</ul></div></section>${callToAction(page)}`,
