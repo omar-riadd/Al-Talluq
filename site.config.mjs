@@ -1,6 +1,5 @@
-// Where the site lives. Change these two lines when the real domain is ready.
+// Production domain and search-engine indexing setting.
 export default {
-  origin: "https://omar-riadd.github.io/Al-Talluq",
-  // Keep search engines out until the client approves the texts.
-  allowIndexing: false,
+  origin: "https://altalluq-golden.com",
+  allowIndexing: true,
 };
