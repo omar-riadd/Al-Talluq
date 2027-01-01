@@ -1,4 +1,4 @@
-# Project State (updated: 2027-01-01 19:07 +02:00)
+# Project State (updated: 2027-01-01 19:17 +02:00)
 
 ## Goal
 Bilingual (`/ar` RTL default, `/en` LTR) corporate website + bilingual `/admin` panel for **Al-Ta'lluq Golden Trading & Contracting Est.** (Salalah, Oman; C.R. `1066362`, VAT `OM1100181500`; live at `https://altalluq-golden.com`).
@@ -8,13 +8,13 @@ Stack: Plain **Node.js 24+** (`v26.15.1` on Windows host, `v24.11.1` on Kali dev
 `README.md` (previous Next.js/PostgreSQL plan & docs preserved on local backup branch `legacy-nextjs` at `5c47808`) | Current phase: **Production Live on `https://altalluq-golden.com` (Client Windows Laptop + Cloudflare Tunnel); Post-Launch Onboarding & SEO**
 
 ## Done
-- **Repo rename & `lumidren` zero-dependency Node rewrite adopted** — Local folder renamed to `/home/omar/Projects/Al-Talluq`; remote updated to `https://github.com/omar-riadd/Al-Talluq.git`; old Next.js stack saved on local branch `legacy-nextjs` (`5c47808`); `main` synced to `lumidren`'s rewrite (bilingual site + `/admin` panel, EXIF-stripping photo uploads, clients CRUD, encrypted SMTP alerts, daily encrypted backups + self-check, 105 tests + 48 sabotage checks) | `e62157d`
+- **Repo rename & `lumidren` zero-dependency Node rewrite adopted** — Local folder at `/home/omar/Projects/Al-Ta'lluq`; remote updated to `https://github.com/omar-riadd/Al-Talluq.git`; old Next.js stack saved on local branch `legacy-nextjs` (`5c47808`); `main` synced to `lumidren`'s rewrite (bilingual site + `/admin` panel, EXIF-stripping photo uploads, clients CRUD, encrypted SMTP alerts, daily encrypted backups + self-check, 105 tests + 47 sabotage checks) | `e62157d`
 - **Corrected company email** — Fixed `company.email` from `altalluqgoldentraed@gmail.com` to `altalluqgoldentrad@gmail.com` across `content/company.mjs` and rebuilt `docs/` | `9682e6d`
 - **Added IT Specialist footer credit** — Added `company.itSpecialist` (`أخصائي تقنية المعلومات: عمر رياض` / `IT Specialist: Omar Riad`, `omar.riadd@gmail.com`) in footer only (`src/layout.mjs`, `src/site.css`, allow-listed in `tests/site.test.mjs`) | `ccf0be4`
 - **Production domain & indexing config** — Updated `site.config.mjs` to `origin: "https://altalluq-golden.com"`, `allowIndexing: true`, rebuilt `docs/` (`110` pages) | `f5686ff`
 - **Live Windows Laptop Deployment & Cutover (Verified)** — Purchased `altalluq-golden.com` on Namecheap (Domain Privacy ON, ICANN verified), delegated to Cloudflare Free DNS (`corey.ns.cloudflare.com`, `tara.ns.cloudflare.com`, `Full` SSL, `Always Use HTTPS`, `Min TLS 1.2`, `Rocket Loader OFF`, `Email Obfuscation OFF`, `www` → apex `301` redirect rule), created Named Tunnel `altalluq-laptop` (routes for `altalluq-golden.com` and `www.altalluq-golden.com` → `http://127.0.0.1:8080`, token rotated). Installed Node `26.15.1`, Git, NSSM, `cloudflared` on client hosting laptop (`C:\srv\altalluq`, data in `C:\srv\altalluq-data`, daily encrypted backups in `C:\srv\altalluq-backups`, `AlTalluqWeb` running as low-privilege `NT SERVICE\AlTalluqWeb` with locked `icacls`, lid-close sleep disabled). **Reboot auto-start verified**: `https://altalluq-golden.com` came back online automatically within 2 min after `Restart-Computer`.
-- **Client Documents Generated (local only, uncommitted)** — Print-ready A4 certificates & blank letterheads in `/home/omar/Projects/Al-Talluq/`: `Al-Talluq-Certificate-of-Experience-{EN,AR}.pdf`, `Al-Talluq-Official-Letterhead{,-AR}.{pdf,docx}` (with `altalluq-golden.com | www.altalluq-golden.com` in header), and `Al-Ajuwa-Certificate-of-Experience-{EN,AR}.{pdf,docx}`.
-- **Tests Verified (2027-01-01)** — `npm test` on Kali Linux: **105/105 passed** (23 suites, `6.8s`); also verified **105/105 passed** on client Windows laptop (`Node v26.15.1`).
+- **Client Documents Generated (local only, uncommitted)** — Print-ready A4 certificates & blank letterheads in `/home/omar/Projects/Al-Ta'lluq/`: `Al-Talluq-Certificate-of-Experience-{EN,AR}.pdf`, `Al-Talluq-Official-Letterhead{,-AR}.{pdf,docx}` (with `altalluq-golden.com | www.altalluq-golden.com` in header), and `Al-Ajuwa-Certificate-of-Experience-{EN,AR}.{pdf,docx}`.
+- **Removed AI illustration badges & notes** — Removed `صورة توضيحية / Illustration` badge, AI-generated note paragraphs, unused text/CSS, updated tests & sabotage suite, rebuilt `docs/` (`110` pages); `npm test` **105/105 passed** (23 suites, `6.3s`). Needs `git pull` + `Restart-Service AlTalluqWeb` on client laptop to go live | `8b9e8ad`
 
 ## In progress
 - **Admin account onboarding on `https://altalluq-golden.com/admin`:** Bootstrap `admin@al-talluq.com` reached TOTP 2FA enrollment screen; still need to finish 2FA, add `omar.riadd@gmail.com` and `altalluqgoldentrad@gmail.com` as Administrators via `/admin/users`, and block `admin@al-talluq.com`.
@@ -48,5 +48,5 @@ Stack: Plain **Node.js 24+** (`v26.15.1` on Windows host, `v24.11.1` on Kali dev
 
 ## Git
 - Branch: `main` (`origin` → `https://github.com/omar-riadd/Al-Talluq.git`; backup branch `legacy-nextjs` at `5c47808`)
-- Last code commit (`origin/main`): `f5686ff` (`chore: set production origin to https://altalluq-golden.com and enable indexing`)
+- Last code commit: `8b9e8ad` (`feat: remove AI illustration badges and notes from all project images`)
 - Working tree: clean tracked files (untracked local docs/legacy artifacts present; do not `git add -A`)
